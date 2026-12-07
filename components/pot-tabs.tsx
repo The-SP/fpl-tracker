@@ -2,10 +2,13 @@
 
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useState } from "react";
+import { LiveDot } from "@/components/live-dot";
 import { RankBadge } from "@/components/rank-badge";
 import { SettleButton } from "@/components/settle-button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { fplEventUrl } from "@/lib/fpl";
+import { formatRs, formatSignedRs } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import type { PotGwResult, PotOverallResult, PotBalance, PotSettlement } from "@/lib/pot-db";
 
 interface WeeklyResults {
@@ -22,221 +25,271 @@ interface PotTabsProps {
   latestFinalGw: number | null;
 }
 
-const TAB_TRIGGER_CLASS =
-  "rounded-md py-3 font-mono text-xs uppercase tracking-wide data-active:bg-turf-solid data-active:text-white dark:data-active:bg-turf-solid dark:data-active:text-white";
-const TABLE_CLASS = "w-full border-collapse text-sm [&_tbody_tr:hover]:bg-row-hover";
-const PILL_CLASS = "rounded-md px-3 py-3 font-mono text-xs uppercase tracking-wide";
+const WINNERS_PREVIEW_COUNT = 5;
 
-function formatRs(amount: number): string {
-  const formatted = Math.abs(amount).toLocaleString("en-IN", { maximumFractionDigits: 2 });
-  if (amount > 0) return `+${formatted}`;
-  if (amount < 0) return `-${formatted}`;
-  return formatted;
+const TAB_TRIGGER_CLASS =
+  "rounded-md py-2.5 text-sm font-semibold data-active:bg-turf-solid data-active:text-on-turf dark:data-active:bg-turf-solid dark:data-active:text-on-turf";
+const TABLE_CLASS = "w-full border-collapse text-sm [&_tbody_tr:hover]:bg-row-hover";
+const TH_CLASS = "px-4 py-3 text-xs font-medium text-ink-muted";
+const FOCUS_RING =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-turf";
+
+type GwSelection = number | "overall";
+
+function parseGwParam(value: string | null, available: number[]): GwSelection | null {
+  if (value === "overall") return "overall";
+  const gw = Number(value);
+  return Number.isInteger(gw) && available.includes(gw) ? gw : null;
 }
 
 export function PotTabs({ weeklyResults, overallResults, balances, lastSettlement, entryFee, latestFinalGw }: PotTabsProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const [showAllWinners, setShowAllWinners] = useState(false);
 
   const activeTab = searchParams.get("tab") === "pot" ? "pot" : "results";
-  const latestGw = weeklyResults[0]?.gw;
-  const [selectedGw, setSelectedGw] = useState<number | "overall">(latestGw ?? "overall");
+  const availableGws = weeklyResults.map((week) => week.gw);
+  const latestGw = availableGws[0];
+  const selectedGw: GwSelection =
+    parseGwParam(searchParams.get("gw"), availableGws) ?? latestGw ?? "overall";
   const selectedWeek = typeof selectedGw === "number"
     ? weeklyResults.find((week) => week.gw === selectedGw)
     : undefined;
-  const winnerRows = weeklyResults.flatMap(({ results }) => results.filter((r) => r.is_winner));
-  const canSettle =
-    latestFinalGw !== null && latestFinalGw > (lastSettlement?.settled_through_gw ?? 0);
 
-  const handleTabChange = (value: string) => {
+  const winnerRows = weeklyResults.flatMap(({ results }) => results.filter((r) => r.is_winner));
+  const winnerGwCount = new Set(winnerRows.map((r) => r.gw)).size;
+  const visibleWinnerGws = new Set(availableGws.slice(0, showAllWinners ? undefined : WINNERS_PREVIEW_COUNT));
+  const visibleWinnerRows = winnerRows.filter((r) => visibleWinnerGws.has(r.gw));
+
+  const settledThrough = lastSettlement?.settled_through_gw ?? 0;
+  const canSettle = latestFinalGw !== null && latestFinalGw > settledThrough;
+  const unsettledGwCount = weeklyResults.filter(
+    (week) => week.gw > settledThrough && week.results.every((r) => r.is_final)
+  ).length;
+  const owedTotal = balances.reduce((sum, b) => sum + Math.max(b.net, 0), 0);
+
+  const updateParams = (changes: Record<string, string | null>) => {
     const params = new URLSearchParams(searchParams.toString());
-    if (value === "results") {
-      params.delete("tab");
-    } else {
-      params.set("tab", value);
+    for (const [key, value] of Object.entries(changes)) {
+      if (value === null) params.delete(key);
+      else params.set(key, value);
     }
     const query = params.toString();
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   };
 
+  const handleTabChange = (value: string) => updateParams({ tab: value === "results" ? null : value });
+  const selectGw = (gw: GwSelection) =>
+    updateParams({ gw: gw === latestGw ? null : String(gw) });
+
   return (
     <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
-      <TabsList className="min-h-14 h-auto w-full gap-1 rounded-lg bg-rail p-1">
+      <TabsList className="h-auto min-h-12 w-full gap-1 rounded-lg bg-rail p-1">
         <TabsTrigger value="results" className={TAB_TRIGGER_CLASS}>
-          Weekly Results
+          Weekly results
         </TabsTrigger>
         <TabsTrigger value="pot" className={TAB_TRIGGER_CLASS}>
-          Pot / Balance
+          Pot and balances
         </TabsTrigger>
       </TabsList>
 
       <TabsContent value="results" className="mt-6">
         {weeklyResults.length === 0 ? (
-          <EmptyState text="No gameweeks fetched yet. Run the pot snapshot job to fetch finalized or live gameweeks." />
+          <EmptyState text="No gameweeks fetched yet. Use “Fetch latest pot data” below to load them." />
         ) : (
           <div className="space-y-6">
-            <div className="overflow-hidden rounded-lg border border-line">
-              <div className="border-b bg-row-hover px-4 py-2 font-mono text-xs font-semibold uppercase">Winners</div>
+            <section aria-labelledby="winners-heading" className="overflow-hidden rounded-lg border border-line">
+              <h2 id="winners-heading" className="border-b border-line bg-panel px-4 py-2.5 text-sm font-semibold">
+                Winners
+              </h2>
               <table className={TABLE_CLASS}>
                 <thead>
-                  <tr className="border-b font-mono text-[11px] uppercase">
-                    <th className="px-4 py-3 text-left">GW</th>
-                    <th className="px-4 py-3 text-left">Winner</th>
-                    <th className="px-4 py-3 text-right">Points</th>
+                  <tr className="border-b border-line">
+                    <th className={cn(TH_CLASS, "text-left")}>GW</th>
+                    <th className={cn(TH_CLASS, "text-left")}>Winner</th>
+                    <th className={cn(TH_CLASS, "text-right")}>Pts</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {winnerRows.map((r) => (
-                    <tr key={`${r.gw}-${r.entry_id}`} className="border-b last:border-0">
-                      <td className="px-4 py-3 font-mono">
-                        <span className="inline-flex items-center gap-2">
-                          {!r.is_final && (
-                            <span
-                              aria-label="Live gameweek"
-                              title="Live gameweek"
-                              className="inline-block h-2.5 w-2.5 rounded-full bg-turf shadow-[0_0_0_3px_rgba(27,94,63,0.15)]"
-                            />
-                          )}
-                          GW {r.gw}
-                        </span>
+                  {visibleWinnerRows.map((r) => (
+                    <tr key={`${r.gw}-${r.entry_id}`} className="border-b border-line-soft last:border-0">
+                      <td className="px-4 py-3 align-top">
+                        <span className="font-mono tabular-nums">{r.gw}</span>
+                        {!r.is_final && <LiveDot className="ml-2" />}
                       </td>
                       <td className="px-4 py-3">
                         <ManagerLinks href={fplEventUrl(r.entry_id, r.gw)} playerName={r.player_name} entryName={r.entry_name} />
-                        {!r.is_final && (
-                          <div className="mt-1 text-[11px] text-amber-700 dark:text-amber-400">Live GW, winner may change.</div>
-                        )}
                       </td>
-                      <td className="px-4 py-3 text-right font-mono">{r.points} pts</td>
+                      <td className="px-4 py-3 text-right align-top font-mono tabular-nums">{r.points}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {winnerGwCount > WINNERS_PREVIEW_COUNT && (
+                <button
+                  type="button"
+                  aria-expanded={showAllWinners}
+                  onClick={() => setShowAllWinners((value) => !value)}
+                  className={cn(
+                    "w-full border-t border-line px-4 py-2.5 text-sm font-medium text-turf hover:bg-row-hover",
+                    FOCUS_RING,
+                    "focus-visible:-outline-offset-2"
+                  )}
+                >
+                  {showAllWinners ? "Show latest 5" : `Show all ${winnerGwCount} gameweeks`}
+                </button>
+              )}
+            </section>
+
+            <div className="space-y-3">
+              <nav aria-label="Choose gameweek" className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+                <div className="flex w-max gap-1 rounded-lg bg-rail p-1">
+                  <GwPill active={selectedGw === "overall"} onClick={() => selectGw("overall")}>
+                    Overall
+                  </GwPill>
+                  {availableGws.map((gw) => (
+                    <GwPill key={gw} active={selectedGw === gw} onClick={() => selectGw(gw)}>
+                      GW <span className="font-mono tabular-nums">{gw}</span>
+                    </GwPill>
+                  ))}
+                </div>
+              </nav>
+
+              {selectedGw === "overall" && overallResults.length > 0 && (
+                <>
+                  {overallResults.some((r) => !r.is_final) && (
+                    <LiveBanner title="Overall ranking includes the live gameweek">
+                      Totals may change until the gameweek is finalized.
+                    </LiveBanner>
+                  )}
+                  <RankingTable
+                    rows={overallResults.map((r) => ({
+                      entryId: r.entry_id,
+                      rank: r.rank,
+                      playerName: r.player_name,
+                      entryName: r.entry_name,
+                      points: r.points,
+                      href: fplEventUrl(r.entry_id, r.latest_gw),
+                    }))}
+                  />
+                </>
+              )}
+
+              {selectedWeek && (
+                <>
+                  {selectedWeek.results.some((r) => !r.is_final) && (
+                    <LiveBanner title={`GW ${selectedWeek.gw} is still in progress`}>
+                      Points, bonus points and the winner may change before it is finalized.
+                    </LiveBanner>
+                  )}
+                  <RankingTable
+                    rows={selectedWeek.results.map((r) => ({
+                      entryId: r.entry_id,
+                      rank: r.rank,
+                      playerName: r.player_name,
+                      entryName: r.entry_name,
+                      points: r.points,
+                      href: fplEventUrl(r.entry_id, r.gw),
+                    }))}
+                  />
+                </>
+              )}
+            </div>
+          </div>
+        )}
+      </TabsContent>
+
+      <TabsContent value="pot" className="mt-6 space-y-4">
+        {balances.length === 0 ? (
+          <EmptyState text="No unsettled results yet." />
+        ) : (
+          <>
+            <p className="text-sm text-ink-muted">
+              <span className="font-mono font-semibold tabular-nums text-ink">Rs {formatRs(owedTotal)}</span>{" "}
+              to pay out across {unsettledGwCount} {unsettledGwCount === 1 ? "gameweek" : "gameweeks"}
+              {lastSettlement ? ` since the GW ${settledThrough} settlement.` : " this season."}
+            </p>
+            <div className="overflow-x-auto rounded-lg border border-line">
+              <table className={TABLE_CLASS}>
+                <thead>
+                  <tr className="border-b border-line">
+                    <th className={cn(TH_CLASS, "text-left")}>Name</th>
+                    <th className={cn(TH_CLASS, "text-left")}>GWs won</th>
+                    <th className={cn(TH_CLASS, "text-center")}>Wins</th>
+                    <th className={cn(TH_CLASS, "text-right")}>Net (Rs)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {balances.map((b) => (
+                    <tr key={b.entry_id} className="border-b border-line-soft last:border-0">
+                      <td className="px-4 py-3 font-medium">
+                        <ManagerLinks href={fplEventUrl(b.entry_id, b.latest_gw)} playerName={b.player_name} entryName={b.entry_name} />
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex max-w-56 flex-wrap gap-1">
+                          {[...b.won_gws].sort((a, c) => a - c).map((gw) => (
+                            <a
+                              key={gw}
+                              href={fplEventUrl(b.entry_id, gw)}
+                              target="_blank"
+                              rel="noreferrer"
+                              aria-label={`GW ${gw}`}
+                              title={`GW ${gw}`}
+                              className="inline-flex h-7 min-w-7 items-center justify-center rounded-md border border-gold-line px-1.5 font-mono text-xs font-semibold tabular-nums text-gold hover:bg-rail focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-line"
+                            >
+                              {gw}
+                            </a>
+                          ))}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-center font-mono tabular-nums">{b.wins}</td>
+                      <td
+                        className={cn(
+                          "px-4 py-3 text-right font-mono font-semibold tabular-nums",
+                          b.net > 0 && "text-turf",
+                          b.net < 0 && "text-loss"
+                        )}
+                      >
+                        {formatSignedRs(b.net)}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-
-            <div className="flex flex-wrap gap-1 rounded-lg bg-rail p-1">
-              <button
-                type="button"
-                onClick={() => setSelectedGw("overall")}
-                className={`${PILL_CLASS} ${selectedGw === "overall" ? "bg-turf-solid text-white" : ""}`}
-              >
-                Overall
-              </button>
-              {weeklyResults.map(({ gw }) => (
-                <button
-                  key={gw}
-                  type="button"
-                  onClick={() => setSelectedGw(gw)}
-                  className={`${PILL_CLASS} ${selectedGw === gw ? "bg-turf-solid text-white" : ""}`}
-                >
-                  GW {gw}
-                </button>
-              ))}
-            </div>
-
-            {selectedGw === "overall" && overallResults.length > 0 && (
-              <>
-                {overallResults.some((r) => !r.is_final) && (
-                  <LiveBanner title="Overall · Live provisional ranking">
-                    This table includes the current live gameweek and may change before it is finalized.
-                  </LiveBanner>
-                )}
-                <RankingTable
-                  rows={overallResults.map((r) => ({
-                    entryId: r.entry_id,
-                    rank: r.rank,
-                    playerName: r.player_name,
-                    entryName: r.entry_name,
-                    points: r.points,
-                    href: fplEventUrl(r.entry_id, r.latest_gw),
-                  }))}
-                />
-              </>
-            )}
-
-            {selectedWeek && (
-              <>
-                {selectedWeek.results.some((r) => !r.is_final) && (
-                  <LiveBanner title={`GW ${selectedWeek.gw} · Live provisional ranking`}>
-                    This gameweek is still in progress. Points, bonus points, and the winner may change before it is finalized.
-                  </LiveBanner>
-                )}
-                <RankingTable
-                  rows={selectedWeek.results.map((r) => ({
-                    entryId: r.entry_id,
-                    rank: r.rank,
-                    playerName: r.player_name,
-                    entryName: r.entry_name,
-                    points: r.points,
-                    href: fplEventUrl(r.entry_id, r.gw),
-                  }))}
-                />
-              </>
-            )}
-          </div>
-        )}
-      </TabsContent>
-
-      <TabsContent value="pot" className="mt-6 space-y-6">
-        {balances.length === 0 ? (
-          <EmptyState text="No unsettled results yet." />
-        ) : (
-          <div className="overflow-x-auto rounded-lg border border-line">
-            <table className={TABLE_CLASS}>
-              <thead>
-                <tr className="border-b border-line font-mono text-[11px] uppercase tracking-wider text-ink-muted">
-                  <th className="px-4 py-3 text-left font-medium">Name</th>
-                  <th className="px-4 py-3 text-center font-medium">GWs won</th>
-                  <th className="px-4 py-3 text-center font-medium">Wins</th>
-                  <th className="px-4 py-3 text-right font-medium">Net (Rs)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {balances.map((b) => (
-                  <tr key={b.entry_id} className="border-b border-line-soft last:border-0">
-                    <td className="px-4 py-3 font-medium">
-                      <ManagerLinks href={fplEventUrl(b.entry_id, b.latest_gw)} playerName={b.player_name} entryName={b.entry_name} />
-                    </td>
-                    <td className="px-4 py-3 text-center font-mono tabular-nums">
-                      {b.won_gws.map((gw) => (
-                        <a
-                          key={gw}
-                          href={fplEventUrl(b.entry_id, gw)}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="mr-1 inline-block rounded border px-2 py-0.5 text-xs hover:bg-rail"
-                        >
-                          GW {gw}
-                        </a>
-                      ))}
-                    </td>
-                    <td className="px-4 py-3 text-center font-mono tabular-nums">{b.wins}</td>
-                    <td
-                      className={`px-4 py-3 text-right font-mono font-semibold tabular-nums ${
-                        b.net > 0 ? "text-turf" : b.net < 0 ? "text-red-600 dark:text-red-400" : ""
-                      }`}
-                    >
-                      {formatRs(b.net)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          </>
         )}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line px-4 py-3">
-          <p className="font-mono text-xs text-ink-muted">
+          <p className="text-sm text-ink-muted">
             {lastSettlement
-              ? `Settled through GW ${lastSettlement.settled_through_gw}. Showing balances since then.`
+              ? `Settled through GW ${settledThrough}. Showing balances since then.`
               : "Never settled. Showing balances from the start."}
           </p>
           {canSettle && <SettleButton throughGw={latestFinalGw} />}
         </div>
-        <p className="font-mono text-[11px] text-ink-muted">
-          Rs {entryFee} per person per gameweek. Positive net = owed to them, negative = owes the pot.
+        <p className="text-xs text-ink-muted">
+          Rs {entryFee} per person per gameweek. A positive net is owed to that person; a negative net is owed to the pot.
         </p>
       </TabsContent>
     </Tabs>
+  );
+}
+
+function GwPill({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn(
+        "shrink-0 rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap text-ink-muted transition-colors hover:text-ink",
+        active && "bg-turf-solid text-on-turf hover:text-on-turf",
+        FOCUS_RING
+      )}
+    >
+      {children}
+    </button>
   );
 }
 
@@ -265,28 +318,47 @@ interface RankingRow {
 }
 
 function RankingTable({ rows }: { rows: RankingRow[] }) {
+  const topPoints = Math.max(...rows.map((row) => row.points));
+
   return (
     <div className="overflow-hidden rounded-lg border border-line">
       <table className={TABLE_CLASS}>
         <thead>
-          <tr className="border-b font-mono text-[11px] uppercase">
-            <th className="w-12 px-4 py-3 text-left">Rank</th>
-            <th className="px-2 py-3 text-left">Manager</th>
-            <th className="px-4 py-3 text-right">Points</th>
+          <tr className="border-b border-line">
+            <th className={cn(TH_CLASS, "w-12 text-left")}>Rank</th>
+            <th className={cn(TH_CLASS, "px-2 text-left")}>Manager</th>
+            <th className={cn(TH_CLASS, "text-right")}>Pts</th>
+            <th className={cn(TH_CLASS, "text-right")}>
+              <span aria-hidden="true">Behind</span>
+              <span className="sr-only">Points behind first</span>
+            </th>
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
-            <tr key={row.entryId} className="border-b border-line-soft last:border-0">
-              <td className="w-12 px-4 py-2.5">
-                <RankBadge rank={row.rank} size="sm" />
-              </td>
-              <td className="px-2 py-2.5 font-medium">
-                <ManagerLinks href={row.href} playerName={row.playerName} entryName={row.entryName} />
-              </td>
-              <td className="px-4 py-2.5 text-right font-mono font-semibold">{row.points} pts</td>
-            </tr>
-          ))}
+          {rows.map((row) => {
+            const gap = topPoints - row.points;
+            const isTop = row.rank === 1;
+            return (
+              <tr
+                key={row.entryId}
+                className={cn(
+                  "border-b border-line-soft last:border-0",
+                  isTop && "bg-panel shadow-[inset_3px_0_0_var(--gold-line)]"
+                )}
+              >
+                <td className="w-12 px-4 py-2.5">
+                  <RankBadge rank={row.rank} size="sm" />
+                </td>
+                <td className="px-2 py-2.5 font-medium">
+                  <ManagerLinks href={row.href} playerName={row.playerName} entryName={row.entryName} />
+                </td>
+                <td className="px-4 py-2.5 text-right font-mono font-semibold tabular-nums">{row.points}</td>
+                <td className="px-4 py-2.5 text-right font-mono tabular-nums text-ink-muted">
+                  {gap === 0 ? "" : `−${gap}`}
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
@@ -295,9 +367,12 @@ function RankingTable({ rows }: { rows: RankingRow[] }) {
 
 function LiveBanner({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-lg border-2 border-amber-500 bg-amber-100 px-4 py-3 text-amber-950 dark:bg-amber-950/40 dark:text-amber-200">
-      <p className="font-mono text-sm font-bold uppercase tracking-wide">{title}</p>
-      <p className="mt-1 text-sm">{children}</p>
+    <div role="status" className="rounded-lg border-l-4 border-live bg-live-soft px-4 py-3">
+      <p className="flex items-center gap-2 text-sm font-semibold text-ink">
+        <LiveDot label="" />
+        {title}
+      </p>
+      <p className="mt-1 text-sm text-ink-muted">{children}</p>
     </div>
   );
 }
@@ -305,7 +380,7 @@ function LiveBanner({ title, children }: { title: string; children: React.ReactN
 function EmptyState({ text }: { text: string }) {
   return (
     <div className="rounded-lg border-2 border-dashed border-line p-8 text-center">
-      <p className="font-mono text-sm text-ink-muted">{text}</p>
+      <p className="text-sm text-ink-muted">{text}</p>
     </div>
   );
 }

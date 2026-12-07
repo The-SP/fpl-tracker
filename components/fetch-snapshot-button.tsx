@@ -19,30 +19,30 @@ export function FetchSnapshotButton() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.details || data.error || "Failed to fetch snapshot data");
+        throw new Error(data.details || data.error || "Couldn't fetch gameweeks. Try again.");
       }
 
-      setMessage(data.skipped ? "Gameweeks were checked recently." : "New finalized gameweeks fetched.");
+      setMessage(data.skipped ? "Gameweeks were checked in the last 3 hours. Try again later." : "New finalized gameweeks fetched.");
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to fetch snapshot data");
+      setError(err instanceof Error ? err.message : "Couldn't fetch gameweeks. Try again.");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2" aria-live="polite">
       <button
         type="button"
         onClick={handleFetch}
         disabled={loading}
-        className="rounded-lg bg-turf-solid px-4 py-2 font-mono text-xs font-semibold uppercase tracking-wide text-white transition hover:bg-turf-solid-hover disabled:opacity-60"
+        className="rounded-lg bg-turf-solid px-4 py-2.5 text-sm font-semibold text-on-turf transition-colors hover:bg-turf-solid-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-turf disabled:opacity-60"
       >
         {loading ? "Fetching…" : "Fetch latest gameweek"}
       </button>
-      {message && <p className="font-mono text-xs text-turf">{message}</p>}
-      {error && <p className="font-mono text-xs text-red-700 dark:text-red-400">{error}</p>}
+      {message && <p className="text-sm text-turf">{message}</p>}
+      {error && <p className="text-sm text-loss">{error}</p>}
     </div>
   );
 }

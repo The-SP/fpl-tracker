@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { LiveDot } from "@/components/live-dot";
 import { RankBadge } from "@/components/rank-badge";
 import { fplEventUrl } from "@/lib/fpl";
 import type { LiveRankResult } from "@/lib/live-rank";
@@ -34,16 +35,14 @@ export function CheckLiveRankButton() {
       <button
         onClick={handleCheckLiveRank}
         disabled={loading}
-        className="w-full rounded-lg bg-turf-solid py-3 font-mono text-sm font-semibold uppercase tracking-wide text-white transition hover:bg-turf-solid-hover disabled:opacity-60"
+        className="w-full rounded-lg bg-turf-solid py-3 text-sm font-semibold text-on-turf transition-colors hover:bg-turf-solid-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-turf disabled:opacity-60"
       >
         {loading ? "Checking…" : liveRanks ? "Refresh live rank" : "Check live rank now"}
       </button>
 
       {currentGw !== null && (
         <div className="rounded-lg border border-line bg-panel px-3 py-2 text-right">
-          <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-muted">
-            Current GW
-          </span>
+          <span className="text-xs text-ink-muted">Current GW</span>
           <div className="mt-1 font-mono text-lg font-semibold text-turf">
             {currentGw}
           </div>
@@ -51,30 +50,23 @@ export function CheckLiveRankButton() {
       )}
 
       {error && (
-        <div className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 dark:border-red-900 dark:bg-red-950/40">
-          <p className="font-mono text-xs uppercase tracking-wide text-red-800 dark:text-red-300">
-            Error
-          </p>
-          <p className="mt-0.5 text-sm text-red-700 dark:text-red-400">{error}</p>
+        <div role="alert" className="rounded-lg border-l-4 border-loss bg-panel px-4 py-3">
+          <p className="text-sm font-semibold text-loss">Couldn&apos;t check live rank</p>
+          <p className="mt-0.5 text-sm text-ink-muted">{error}. Try again in a moment.</p>
         </div>
       )}
 
       {liveRanks && (
         <div>
           <div className="mb-3 flex items-center gap-2">
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-turf opacity-75 motion-reduce:animate-none" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-turf-solid" />
-            </span>
-            <p className="font-mono text-xs uppercase tracking-wide text-ink-muted">
-              Live — bonus points not yet final
-            </p>
+            <LiveDot />
+            <p className="text-sm text-ink-muted">Bonus points are not final yet.</p>
           </div>
 
           <div className="overflow-x-auto rounded-lg border border-line">
             <table className="w-full border-collapse text-sm">
               <thead>
-                <tr className="border-b border-line font-mono text-[11px] uppercase tracking-wider text-ink-muted">
+                <tr className="border-b border-line text-xs text-ink-muted">
                   <th className="px-4 py-3 text-left font-medium">League</th>
                   <th className="px-4 py-3 text-center font-medium">Rank</th>
                   <th className="px-4 py-3 text-center font-medium">Points</th>
@@ -107,8 +99,8 @@ export function CheckLiveRankButton() {
                             >
                               {manager.name}
                             </a>
-                            <span className="font-mono text-xs text-ink-muted">
-                              {manager.points}pts
+                            <span className="font-mono text-xs tabular-nums text-ink-muted">
+                              {manager.points} pts
                             </span>
                           </li>
                         ))}

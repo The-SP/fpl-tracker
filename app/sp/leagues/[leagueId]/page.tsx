@@ -1,6 +1,7 @@
 import { getLeagueSnapshots, initializeDatabase } from "@/lib/db";
 import { TRACKED_LEAGUES } from "@/config/leagues";
 import { RankBadge } from "@/components/rank-badge";
+import { RankChart } from "@/components/rank-chart";
 import { fplEventUrl } from "@/lib/fpl";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -25,14 +26,19 @@ export default async function LeagueDetailPage({ params }: Props) {
 
   const snapshots = await getLeagueData(leagueIdNum);
   const latest = snapshots.length > 0 ? snapshots[0] : null;
+  const previous = snapshots.length > 1 ? snapshots[1] : null;
+  const rankChange = latest && previous ? previous.my_rank - latest.my_rank : null;
+  const chartData = [...snapshots]
+    .reverse()
+    .map((s) => ({ gw: s.gw, rank: s.my_rank, points: s.my_points }));
 
   return (
     <div className="min-h-svh bg-page text-ink">
-      <div className="mx-auto max-w-4xl px-6 py-10 space-y-8">
+      <div className="mx-auto max-w-4xl space-y-8 px-4 py-8 sm:px-6 sm:py-10">
         <div>
           <Link
             href="/sp"
-            className="font-mono text-xs uppercase tracking-wide text-ink-muted hover:text-turf"
+            className="text-sm text-ink-muted hover:text-turf focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-turf"
           >
             &larr; All leagues
           </Link>
@@ -40,7 +46,7 @@ export default async function LeagueDetailPage({ params }: Props) {
             {league.name}
           </h1>
           {league.notes && (
-            <p className="mt-1 font-mono text-sm text-ink-muted">
+            <p className="mt-1 text-sm text-ink-muted">
               {league.notes}
             </p>
           )}
@@ -51,7 +57,7 @@ export default async function LeagueDetailPage({ params }: Props) {
             <p className="font-display text-xl font-bold uppercase tracking-tight">
               No snapshots yet
             </p>
-            <p className="mt-1 font-mono text-sm text-ink-muted">
+            <p className="mt-1 text-sm text-ink-muted">
               Gameweek snapshots will appear here once they are finalized and fetched.
             </p>
           </div>
@@ -59,18 +65,27 @@ export default async function LeagueDetailPage({ params }: Props) {
           <div className="space-y-8">
             <div className="grid grid-cols-3 divide-x divide-line rounded-lg border border-line">
               <StatBlock label="Latest GW" value={latest.gw} accent="turf" />
-              <StatBlock label="Current rank" value={`#${latest.my_rank}`} accent="gold" />
+              <StatBlock
+                label="Current rank"
+                value={`#${latest.my_rank}`}
+                accent="gold"
+                extra={
+                  rankChange !== null && previous ? (
+                    <RankChange change={rankChange} sinceGw={previous.gw} />
+                  ) : null
+                }
+              />
               <StatBlock label="Latest points" value={latest.my_points} accent="turf" />
             </div>
 
+            <RankChart data={chartData} />
+
             <div>
-              <p className="mb-3 font-mono text-xs uppercase tracking-[0.2em] text-ink-muted">
-                Rank history
-              </p>
+              <h2 className="mb-3 text-sm font-semibold">Rank history</h2>
               <div className="overflow-x-auto rounded-lg border border-line">
                 <table className="w-full border-collapse text-sm">
                   <thead>
-                    <tr className="border-b border-line font-mono text-[11px] uppercase tracking-wider text-ink-muted">
+                    <tr className="border-b border-line text-xs text-ink-muted">
                       <th className="px-4 py-3 text-left font-medium">GW</th>
                       <th className="px-4 py-3 text-center font-medium">Rank</th>
                       <th className="px-4 py-3 text-center font-medium">Points</th>
@@ -84,9 +99,7 @@ export default async function LeagueDetailPage({ params }: Props) {
                         className="border-b border-line-soft align-top last:border-0"
                       >
                         <td className="px-4 py-4">
-                          <span className="inline-block rounded border border-line px-2 py-0.5 font-mono text-xs font-semibold">
-                            GW {snapshot.gw}
-                          </span>
+                          <span className="font-mono font-semibold tabular-nums">{snapshot.gw}</span>
                         </td>
                         <td className="px-4 py-4 text-center">
                           <RankBadge rank={snapshot.my_rank} className="mx-auto" />
@@ -110,8 +123,8 @@ export default async function LeagueDetailPage({ params }: Props) {
                                 >
                                   {manager.name}
                                 </a>
-                                <span className="font-mono text-xs text-ink-muted">
-                                  {manager.points}pts
+                                <span className="font-mono text-xs tabular-nums text-ink-muted">
+                                  {manager.points} pts
                                 </span>
                               </li>
                             ))}
@@ -130,14 +143,31 @@ export default async function LeagueDetailPage({ params }: Props) {
   );
 }
 
+function RankChange({ change, sinceGw }: { change: number; sinceGw: number }) {
+  if (change === 0) {
+    return <p className="mt-1 text-xs text-ink-muted">No change since GW {sinceGw}</p>;
+  }
+  const up = change > 0;
+  return (
+    <p className={`mt-1 text-xs font-semibold ${up ? "text-turf" : "text-loss"}`}>
+      <span aria-hidden="true">{up ? "▲" : "▼"}</span>
+      <span className="font-mono tabular-nums"> {Math.abs(change)}</span>
+      <span className="sr-only">{up ? " places up" : " places down"}</span>
+      <span className="font-normal text-ink-muted"> since GW {sinceGw}</span>
+    </p>
+  );
+}
+
 function StatBlock({
   label,
   value,
   accent,
+  extra,
 }: {
   label: string;
   value: string | number;
   accent: "turf" | "gold";
+  extra?: React.ReactNode;
 }) {
   const accentColor =
     accent === "turf"
@@ -145,13 +175,12 @@ function StatBlock({
       : "text-gold";
 
   return (
-    <div className="px-5 py-4">
-      <p className="font-mono text-[11px] uppercase tracking-wider text-ink-muted">
-        {label}
-      </p>
+    <div className="px-3 py-4 sm:px-5">
+      <p className="text-xs text-ink-muted">{label}</p>
       <p className={`mt-1 font-display text-3xl font-black tabular-nums ${accentColor}`}>
         {value}
       </p>
+      {extra}
     </div>
   );
 }

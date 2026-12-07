@@ -16,24 +16,28 @@ export function FetchPotSnapshotButton() {
     try {
       const response = await fetch("/api/pot/snapshot", { method: "POST" });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.details || data.error || "Failed to fetch pot data");
-      setMessage(data.skipped ? "Pot data was checked recently." : "Latest pot gameweeks fetched.");
+      if (!response.ok) throw new Error(data.details || data.error || "Couldn't fetch pot data. Try again.");
+      setMessage(data.skipped ? "Pot data was checked in the last hour. Try again later." : "Latest pot gameweeks fetched.");
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to fetch pot data");
+      setError(err instanceof Error ? err.message : "Couldn't fetch pot data. Try again.");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="space-y-2">
-      <button type="button" onClick={handleFetch} disabled={loading}
-        className="rounded-lg bg-turf-solid px-4 py-2 font-mono text-xs font-semibold uppercase tracking-wide text-white transition hover:bg-turf-solid-hover disabled:opacity-60">
+    <div className="space-y-2" aria-live="polite">
+      <button
+        type="button"
+        onClick={handleFetch}
+        disabled={loading}
+        className="rounded-lg bg-turf-solid px-4 py-2.5 text-sm font-semibold text-on-turf transition-colors hover:bg-turf-solid-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-turf disabled:opacity-60"
+      >
         {loading ? "Fetching…" : "Fetch latest pot data"}
       </button>
-      {message && <p className="font-mono text-xs text-turf">{message}</p>}
-      {error && <p className="font-mono text-xs text-red-700 dark:text-red-400">{error}</p>}
+      {message && <p className="text-sm text-turf">{message}</p>}
+      {error && <p className="text-sm text-loss">{error}</p>}
     </div>
   );
 }

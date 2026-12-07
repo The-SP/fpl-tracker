@@ -6,6 +6,7 @@ import { TRACKED_LEAGUES } from "@/config/leagues";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { FetchSnapshotButton } from "@/components/fetch-snapshot-button";
+import { formatDate } from "@/lib/format";
 
 async function getHomePageData() {
   await initializeDatabase();
@@ -18,44 +19,46 @@ export default async function Page() {
     snapshots.map((snapshot) => [snapshot.league_id, snapshot])
   );
 
-  const firstSnapshot = snapshots.length > 0 ? snapshots[0] : null;
-  const gwHeader = firstSnapshot ? firstSnapshot.gw : "X";
+  const latestGw = snapshots.length > 0 ? Math.max(...snapshots.map((s) => s.gw)) : null;
+  const lastUpdated = snapshots.length > 0
+    ? snapshots.map((s) => s.fetched_at).sort().at(-1)!
+    : null;
 
   return (
     <div className="min-h-svh bg-page text-ink">
-      <div className="mx-auto max-w-4xl px-6 py-10 space-y-8">
+      <div className="mx-auto max-w-4xl space-y-8 px-4 py-8 sm:px-6 sm:py-10">
         {/* Masthead */}
         <div className="flex items-start justify-between gap-4 border-b-2 border-ink pb-5">
           <div>
-            <p className="font-mono text-xs uppercase tracking-[0.2em] text-ink-muted">
-              Personal mini-league standings
-            </p>
             <h1 className="font-display text-5xl font-black uppercase tracking-tight sm:text-6xl">
               Rank Tracker
             </h1>
+            <p className="mt-1 text-sm text-ink-muted">
+              My rank in each tracked mini-league.
+            </p>
           </div>
           <ThemeToggle />
         </div>
 
         <Tabs defaultValue="standings" className="w-full">
-          <TabsList className="h-auto w-full gap-1 rounded-lg bg-rail p-1">
+          <TabsList className="h-auto min-h-12 w-full gap-1 rounded-lg bg-rail p-1">
             <TabsTrigger
               value="standings"
-              className="rounded-md py-2 font-mono text-xs uppercase tracking-wide data-active:bg-turf-solid dark:data-active:bg-turf-solid data-active:text-white dark:data-active:text-white"
+              className="rounded-md py-2.5 text-sm font-semibold data-active:bg-turf-solid dark:data-active:bg-turf-solid data-active:text-on-turf dark:data-active:text-on-turf"
             >
-              League Standings
+              League standings
             </TabsTrigger>
             <TabsTrigger
               value="live"
-              className="rounded-md py-2 font-mono text-xs uppercase tracking-wide data-active:bg-turf-solid dark:data-active:bg-turf-solid data-active:text-white dark:data-active:text-white"
+              className="rounded-md py-2.5 text-sm font-semibold data-active:bg-turf-solid dark:data-active:bg-turf-solid data-active:text-on-turf dark:data-active:text-on-turf"
             >
-              Live Rank Check
+              Live rank check
             </TabsTrigger>
           </TabsList>
 
           <TabsContent value="standings" className="mt-6">
-            <div className="mb-5 flex items-center justify-between gap-4">
-              <p className="font-mono text-xs text-ink-muted">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+              <p className="text-sm text-ink-muted">
                 Fetch finalized gameweeks from FPL.
               </p>
               <FetchSnapshotButton />
@@ -63,61 +66,60 @@ export default async function Page() {
             {snapshots.length === 0 ? (
               <EmptyState />
             ) : (
-              <div className="overflow-x-auto rounded-lg border border-line">
-                <table className="w-full border-collapse text-sm">
-                  <thead>
-                    <tr className="border-b border-line font-mono text-[11px] uppercase tracking-wider text-ink-muted">
-                      <th className="px-4 py-3 text-left font-medium">League</th>
-                      <th className="px-4 py-3 text-center font-medium">Rank</th>
-                      <th className="px-4 py-3 text-center font-medium">
-                        Pts (GW {gwHeader})
-                      </th>
-                      <th className="px-4 py-3 text-center font-medium">League GW best</th>
-                      <th className="px-4 py-3 text-left font-medium">Updated</th>
-                      <th className="px-4 py-3 text-right font-medium"></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {TRACKED_LEAGUES.map((league) => {
-                      const snapshot = snapshotMap.get(league.id);
-                      const gwTopScore = snapshot?.top5.find((manager) => manager.rank === 1)?.points;
+              <>
+                <div className="overflow-x-auto rounded-lg border border-line">
+                  <table className="w-full border-collapse text-sm">
+                    <thead>
+                      <tr className="border-b border-line text-xs text-ink-muted">
+                        <th className="px-4 py-3 text-left font-medium">League</th>
+                        <th className="px-4 py-3 text-center font-medium">Rank</th>
+                        <th className="px-4 py-3 text-right font-medium">
+                          {latestGw !== null ? `GW ${latestGw} pts` : "Pts"}
+                        </th>
+                        <th className="px-4 py-3 text-right font-medium">League best</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {TRACKED_LEAGUES.map((league) => {
+                        const snapshot = snapshotMap.get(league.id);
+                        const gwTopScore = snapshot?.top5.find((manager) => manager.rank === 1)?.points;
 
-                      return (
-                        <tr
-                          key={league.id}
-                          className="border-b border-line-soft last:border-0 hover:bg-row-hover"
-                        >
-                          <td className="px-4 py-3 font-medium">{league.name}</td>
-                          <td className="px-4 py-3 text-center">
-                            {snapshot ? (
-                              <RankBadge rank={snapshot.my_rank} className="mx-auto" />
-                            ) : (
-                              <span className="font-mono text-ink-faint">—</span>
-                            )}
-                          </td>
-                          <td className="px-4 py-3 text-center font-mono font-semibold tabular-nums">
-                            {snapshot ? snapshot.my_points : "—"}
-                          </td>
-                          <td className="px-4 py-3 text-center font-mono tabular-nums text-ink-muted">
-                            {gwTopScore ?? "—"}
-                          </td>
-                          <td className="px-4 py-3 font-mono text-xs text-ink-muted">
-                            {snapshot ? new Date(snapshot.fetched_at).toLocaleDateString() : "—"}
-                          </td>
-                          <td className="px-4 py-3 text-right">
-                            <Link
-                              href={`/sp/leagues/${league.id}`}
-                              className="font-mono text-xs uppercase tracking-wide text-turf hover:underline"
-                            >
-                              View &rarr;
-                            </Link>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                        return (
+                          <tr
+                            key={league.id}
+                            className="relative border-b border-line-soft last:border-0 hover:bg-row-hover"
+                          >
+                            <td className="px-4 py-3 font-medium">
+                              <Link
+                                href={`/sp/leagues/${league.id}`}
+                                className="after:absolute after:inset-0 hover:text-turf hover:underline focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-turf"
+                              >
+                                {league.name}
+                              </Link>
+                            </td>
+                            <td className="px-4 py-3 text-center">
+                              {snapshot ? (
+                                <RankBadge rank={snapshot.my_rank} className="mx-auto" />
+                              ) : (
+                                <span className="font-mono text-ink-faint">–</span>
+                              )}
+                            </td>
+                            <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums">
+                              {snapshot ? snapshot.my_points : "–"}
+                            </td>
+                            <td className="px-4 py-3 text-right font-mono tabular-nums text-ink-muted">
+                              {gwTopScore ?? "–"}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                {lastUpdated && (
+                  <p className="mt-3 text-xs text-ink-muted">Last updated {formatDate(lastUpdated)}</p>
+                )}
+              </>
             )}
           </TabsContent>
 
@@ -134,8 +136,8 @@ function EmptyState() {
   return (
     <div className="rounded-lg border-2 border-dashed border-line p-8 text-center">
       <p className="font-display text-xl font-bold uppercase tracking-tight">No data yet</p>
-      <p className="mt-1 font-mono text-sm text-ink-muted">
-        Run the snapshot job to fetch data for finalized gameweeks.
+      <p className="mt-1 text-sm text-ink-muted">
+        Use “Fetch latest gameweek” to load finalized gameweeks.
       </p>
     </div>
   );

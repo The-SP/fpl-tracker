@@ -54,6 +54,10 @@
   --color-turf-solid-hover: var(--turf-solid-hover);
   --color-gold: var(--gold);
   --color-gold-line: var(--gold-line);
+  --color-live: var(--live);
+  --color-live-soft: var(--live-soft);
+  --color-loss: var(--loss);
+  --color-on-turf: var(--on-turf);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -112,6 +116,10 @@
   --turf-solid-hover: #164d33;
   --gold: #8a5a0f;
   --gold-line: #b7791f;
+  --live: #a8540a;
+  --live-soft: #fbf0dc;
+  --loss: #b42318;
+  --on-turf: #ffffff;
 }
 
 .dark {
@@ -162,6 +170,10 @@
   --turf-solid-hover: #164d33;
   --gold: #e4b448;
   --gold-line: #e4b448;
+  --live: #f0a24a;
+  --live-soft: #2a2013;
+  --loss: #f47a6c;
+  --on-turf: #ffffff;
 }
 
 @layer base {
