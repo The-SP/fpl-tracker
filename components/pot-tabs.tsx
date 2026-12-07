@@ -6,8 +6,9 @@ import { LiveDot } from "@/components/live-dot";
 import { RankBadge } from "@/components/rank-badge";
 import { SettleButton } from "@/components/settle-button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { CLUB_CRESTS, POT_FAVOURITE_CLUBS } from "@/config/pot";
 import { fplEventUrl } from "@/lib/fpl";
-import { formatRs, formatSignedRs } from "@/lib/format";
+import { formatPersonName, formatRs, formatSignedRs } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { PotGwResult, PotOverallResult, PotBalance, PotSettlement } from "@/lib/pot-db";
 
@@ -119,7 +120,7 @@ export function PotTabs({ weeklyResults, overallResults, balances, lastSettlemen
                         {!r.is_final && <LiveDot className="ml-2" />}
                       </td>
                       <td className="px-4 py-3">
-                        <ManagerLinks href={fplEventUrl(r.entry_id, r.gw)} playerName={r.player_name} entryName={r.entry_name} />
+                        <ManagerLinks entryId={r.entry_id} href={fplEventUrl(r.entry_id, r.gw)} playerName={r.player_name} entryName={r.entry_name} />
                       </td>
                       <td className="px-4 py-3 text-right align-top font-mono tabular-nums">{r.points}</td>
                     </tr>
@@ -224,7 +225,7 @@ export function PotTabs({ weeklyResults, overallResults, balances, lastSettlemen
                   {balances.map((b) => (
                     <tr key={b.entry_id} className="border-b border-line-soft last:border-0">
                       <td className="px-4 py-3 font-medium">
-                        <ManagerLinks href={fplEventUrl(b.entry_id, b.latest_gw)} playerName={b.player_name} entryName={b.entry_name} />
+                        <ManagerLinks entryId={b.entry_id} href={fplEventUrl(b.entry_id, b.latest_gw)} playerName={b.player_name} entryName={b.entry_name} />
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex max-w-56 flex-wrap gap-1">
@@ -293,18 +294,46 @@ function GwPill({ active, onClick, children }: { active: boolean; onClick: () =>
   );
 }
 
-function ManagerLinks({ href, playerName, entryName }: { href: string; playerName: string; entryName: string }) {
+function ManagerLinks({
+  entryId,
+  href,
+  playerName,
+  entryName,
+}: {
+  entryId: number;
+  href: string;
+  playerName: string;
+  entryName: string;
+}) {
+  const clubKey = POT_FAVOURITE_CLUBS[entryId];
+  const club = clubKey ? CLUB_CRESTS[clubKey] : undefined;
   return (
-    <>
-      <a href={href} target="_blank" rel="noreferrer" className="text-inherit hover:underline">
-        {playerName}
-      </a>
-      <div className="text-xs text-ink-muted">
+    <div className="flex items-center gap-3">
+      {club ? (
+        // eslint-disable-next-line @next/next/no-img-element -- tiny remote crest, no optimisation needed
+        <img
+          src={club.crestUrl}
+          alt=""
+          title={club.name}
+          width={28}
+          height={28}
+          loading="lazy"
+          className="size-7 shrink-0 object-contain"
+        />
+      ) : (
+        <span aria-hidden="true" className="size-7 shrink-0" />
+      )}
+      <div className="min-w-0">
         <a href={href} target="_blank" rel="noreferrer" className="text-inherit hover:underline">
-          {entryName}
+          {formatPersonName(playerName)}
         </a>
+        <div className="text-xs text-ink-muted">
+          <a href={href} target="_blank" rel="noreferrer" className="text-inherit hover:underline">
+            {entryName}
+          </a>
+        </div>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -350,7 +379,7 @@ function RankingTable({ rows }: { rows: RankingRow[] }) {
                   <RankBadge rank={row.rank} size="sm" />
                 </td>
                 <td className="px-2 py-2.5 font-medium">
-                  <ManagerLinks href={row.href} playerName={row.playerName} entryName={row.entryName} />
+                  <ManagerLinks entryId={row.entryId} href={row.href} playerName={row.playerName} entryName={row.entryName} />
                 </td>
                 <td className="px-4 py-2.5 text-right font-mono font-semibold tabular-nums">{row.points}</td>
                 <td className="px-4 py-2.5 text-right font-mono tabular-nums text-ink-muted">

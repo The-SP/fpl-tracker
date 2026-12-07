@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og"
 import { initializeDatabase } from "@/lib/db"
 import { getAllPotResultsByGw } from "@/lib/pot-db"
+import { formatPersonName } from "@/lib/format";
 
 export const runtime = "nodejs"
 // Read winners per request; otherwise the image is frozen at build time.
@@ -57,7 +58,7 @@ export default async function OpenGraphImage() {
                   )}
                 </div>
                 <div style={{ display: "flex", flex: 1, flexDirection: "column" }}>
-                  <div style={{ display: "flex" }}>{winner.player_name}</div>
+                  <div style={{ display: "flex" }}>{formatPersonName(winner.player_name)}</div>
                   <div style={{ color: "#5B6B62", display: "flex", fontSize: 17, marginTop: 4 }}>{winner.entry_name}</div>
                 </div>
                 <div style={{ display: "flex", width: 140, justifyContent: "flex-end" }}>{winner.points} pts</div>

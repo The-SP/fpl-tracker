@@ -1,6 +1,6 @@
 import { LiveDot } from "@/components/live-dot";
 import { fplEventUrl } from "@/lib/fpl";
-import { formatRs } from "@/lib/format";
+import { formatRs, formatPersonName } from "@/lib/format";
 import type { PotGwResult } from "@/lib/pot-db";
 
 interface PotHeroProps {
@@ -49,7 +49,7 @@ export function PotHero({ gw, results, entryFee }: PotHeroProps) {
               rel="noreferrer"
               className="font-display text-4xl font-black uppercase leading-none tracking-tight text-gold hover:underline sm:text-5xl"
             >
-              {w.player_name}
+              {formatPersonName(w.player_name)}
             </a>
             <p className="mt-1 text-sm text-ink-muted">{w.entry_name}</p>
           </li>

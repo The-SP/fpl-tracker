@@ -5,6 +5,7 @@ import { LiveDot } from "@/components/live-dot";
 import { RankBadge } from "@/components/rank-badge";
 import { fplEventUrl } from "@/lib/fpl";
 import type { LiveRankResult } from "@/lib/live-rank";
+import { formatPersonName } from "@/lib/format";
 
 export function CheckLiveRankButton() {
   const [loading, setLoading] = useState(false);
@@ -97,7 +98,7 @@ export function CheckLiveRankButton() {
                               rel="noopener noreferrer"
                               className="text-turf hover:underline"
                             >
-                              {manager.name}
+                              {formatPersonName(manager.name)}
                             </a>
                             <span className="font-mono text-xs tabular-nums text-ink-muted">
                               {manager.points} pts

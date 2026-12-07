@@ -22,3 +22,9 @@ export function formatSignedRs(amount: number): string {
   if (amount < 0) return `-${formatted}`
   return formatted
 }
+
+// Uppercases the first letter of each word, leaving the rest untouched so
+// names like "McDonald" keep their inner capitals.
+export function formatPersonName(name: string): string {
+  return name.replace(/(^|[\s-])(\p{Ll})/gu, (_, sep: string, ch: string) => sep + ch.toUpperCase())
+}

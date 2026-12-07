@@ -21,3 +21,24 @@ export const POT_LATE_JOINERS: { entryId: number; fromGw: number }[] = [
 
 // Rs per person per gameweek
 export const POT_ENTRY_FEE = 100;
+
+// Crests are hotlinked from ESPN's logo CDN, so nothing is stored locally.
+export const CLUB_CRESTS = {
+  arsenal: { name: "Arsenal", crestUrl: "https://a.espncdn.com/i/teamlogos/soccer/500/359.png" },
+  barcelona: { name: "Barcelona", crestUrl: "https://a.espncdn.com/i/teamlogos/soccer/500/83.png" },
+  chelsea: { name: "Chelsea", crestUrl: "https://a.espncdn.com/i/teamlogos/soccer/500/363.png" },
+  manCity: { name: "Manchester City", crestUrl: "https://a.espncdn.com/i/teamlogos/soccer/500/382.png" },
+  realMadrid: { name: "Real Madrid", crestUrl: "https://a.espncdn.com/i/teamlogos/soccer/500/86.png" },
+} as const;
+
+// Each pot member's favourite club, shown as a crest beside their name.
+export const POT_FAVOURITE_CLUBS: Record<number, keyof typeof CLUB_CRESTS> = {
+  155986: "manCity", // Tikaharu Sharma
+  5103786: "arsenal", // Simanta Pandey
+  3116404: "arsenal", // Shashwat Kafle
+  1143239: "barcelona", // Sanatan Kafle
+  481631: "realMadrid", // Suraj Pathak
+  3064721: "barcelona", // Saurav Kunwar
+  4777742: "chelsea", // Sukrit Bhattarai
+  8729526: "chelsea", // subigya shrestha
+};

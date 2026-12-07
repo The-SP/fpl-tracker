@@ -5,6 +5,7 @@ import { RankChart } from "@/components/rank-chart";
 import { fplEventUrl } from "@/lib/fpl";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { formatPersonName } from "@/lib/format";
 
 interface Props {
   params: Promise<{ leagueId: string }>;
@@ -121,7 +122,7 @@ export default async function LeagueDetailPage({ params }: Props) {
                                   rel="noopener noreferrer"
                                   className="text-turf hover:underline"
                                 >
-                                  {manager.name}
+                                  {formatPersonName(manager.name)}
                                 </a>
                                 <span className="font-mono text-xs tabular-nums text-ink-muted">
                                   {manager.points} pts
