@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useState } from "react";
+import { Trophy } from "lucide-react";
 import { LiveDot } from "@/components/live-dot";
 import { RankBadge } from "@/components/rank-badge";
 import { SettleButton } from "@/components/settle-button";
@@ -26,7 +27,7 @@ interface PotTabsProps {
   latestFinalGw: number | null;
 }
 
-const WINNERS_PREVIEW_COUNT = 5;
+const WINNERS_PREVIEW_COUNT = 3;
 
 const TAB_TRIGGER_CLASS =
   "rounded-md py-2.5 text-sm font-semibold data-active:bg-turf-solid data-active:text-on-turf dark:data-active:bg-turf-solid dark:data-active:text-on-turf";
@@ -138,7 +139,7 @@ export function PotTabs({ weeklyResults, overallResults, balances, lastSettlemen
                     "focus-visible:-outline-offset-2"
                   )}
                 >
-                  {showAllWinners ? "Show latest 5" : `Show all ${winnerGwCount} gameweeks`}
+                  {showAllWinners ? `Show latest ${WINNERS_PREVIEW_COUNT}` : `Show all ${winnerGwCount} gameweeks`}
                 </button>
               )}
             </section>
@@ -192,7 +193,10 @@ export function PotTabs({ weeklyResults, overallResults, balances, lastSettlemen
                       entryName: r.entry_name,
                       points: r.points,
                       href: fplEventUrl(r.entry_id, r.gw),
+                      won: r.is_winner,
+                      isFinal: r.is_final,
                     }))}
+                    isSplit={selectedWeek.results.filter((r) => r.is_winner).length > 1}
                   />
                 </>
               )}
@@ -344,9 +348,11 @@ interface RankingRow {
   entryName: string;
   points: number;
   href: string;
+  won?: boolean;
+  isFinal?: boolean;
 }
 
-function RankingTable({ rows }: { rows: RankingRow[] }) {
+function RankingTable({ rows, isSplit = false }: { rows: RankingRow[]; isSplit?: boolean }) {
   const topPoints = Math.max(...rows.map((row) => row.points));
 
   return (
@@ -381,7 +387,14 @@ function RankingTable({ rows }: { rows: RankingRow[] }) {
                 <td className="px-2 py-2.5 font-medium">
                   <ManagerLinks entryId={row.entryId} href={row.href} playerName={row.playerName} entryName={row.entryName} />
                 </td>
-                <td className="px-4 py-2.5 text-right font-mono font-semibold tabular-nums">{row.points}</td>
+                <td className="px-4 py-2.5 text-right font-mono font-semibold tabular-nums">
+                  <span className="inline-flex items-center justify-end gap-1.5">
+                    {row.won && (
+                      <WinnerMark provisional={row.isFinal === false} split={isSplit} />
+                    )}
+                    {row.points}
+                  </span>
+                </td>
                 <td className="px-4 py-2.5 text-right font-mono tabular-nums text-ink-muted">
                   {gap === 0 ? "" : `−${gap}`}
                 </td>
@@ -411,5 +424,28 @@ function EmptyState({ text }: { text: string }) {
     <div className="rounded-lg border-2 border-dashed border-line p-8 text-center">
       <p className="text-sm text-ink-muted">{text}</p>
     </div>
+  );
+}
+
+function WinnerMark({ provisional, split }: { provisional: boolean; split: boolean }) {
+  const label = provisional
+    ? split ? "Joint leader, may change" : "Leading, may change"
+    : split ? "Split the pot" : "Won the pot";
+  return (
+    <>
+      {split && (
+        <span className="rounded-sm border border-gold-line px-1 font-sans text-[10px] font-semibold uppercase tracking-wide text-gold">
+          Split
+        </span>
+      )}
+      <Trophy
+        aria-hidden="true"
+        className={cn("size-4 shrink-0", provisional ? "text-ink-muted" : "fill-gold/25 text-gold")}
+        strokeWidth={provisional ? 1.75 : 2}
+      />
+      <span className="sr-only">
+        {label}
+      </span>
+    </>
   );
 }
