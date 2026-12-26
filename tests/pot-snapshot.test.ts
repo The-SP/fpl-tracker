@@ -17,9 +17,14 @@ function event(id: number, overrides: Partial<BootstrapEvent>): BootstrapEvent {
   }
 }
 
-function history(points: Record<number, number>): EntryHistory {
+function history(points: Record<number, number>, hits: Record<number, number> = {}): EntryHistory {
   return {
-    current: Object.entries(points).map(([gw, p]) => ({ event: Number(gw), points: p, total_points: p })),
+    current: Object.entries(points).map(([gw, p]) => ({
+      event: Number(gw),
+      points: p,
+      total_points: p - (hits[Number(gw)] ?? 0),
+      event_transfers_cost: hits[Number(gw)] ?? 0,
+    })),
     chips: [],
   }
 }
@@ -73,6 +78,18 @@ describe("buildPotGameweekResults", () => {
     expect(missingIds).toEqual([])
     expect(results.map((r) => [r.entry_id, r.rank, r.is_winner])).toEqual([
       [2, 1, true], [3, 1, true], [4, 1, true], [1, 4, false],
+    ])
+  })
+
+  it("deducts transfer hits before picking the winner", () => {
+    const histories = new Map([
+      [1, history({ 16: 103 }, { 16: 4 })],
+      [2, history({ 16: 103 })],
+    ])
+    const { results } = buildPotGameweekResults(16, true, [member(1), member(2)], histories)
+    expect(results.map((r) => [r.entry_id, r.points, r.transfer_cost, r.is_winner])).toEqual([
+      [2, 103, 0, true],
+      [1, 99, 4, false],
     ])
   })
 

@@ -14,7 +14,7 @@ const standing = (entry: number): StandingsEntry => ({
 })
 
 const history = (gw: number, points: number, total: number): EntryHistory => ({
-  current: [{ event: gw, points, total_points: total }],
+  current: [{ event: gw, points, total_points: total, event_transfers_cost: 0 }],
   chips: [],
 })
 

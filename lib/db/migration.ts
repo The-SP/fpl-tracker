@@ -69,4 +69,15 @@ export const MIGRATIONS: Migration[] = [
       "ALTER TABLE pot_members ADD COLUMN joined_gw INTEGER NOT NULL DEFAULT 1",
     ],
   },
+  {
+    name: "004_pot_transfer_cost",
+    // Finished gameweeks are not re-fetched, so past hits are filled in here.
+    // Their points were already corrected to the net score.
+    sql: [
+      "ALTER TABLE pot_gw_results ADD COLUMN transfer_cost INTEGER NOT NULL DEFAULT 0",
+      "UPDATE pot_gw_results SET transfer_cost = 4 WHERE gw = 6 AND entry_id = 3116404 AND points = 42",
+      "UPDATE pot_gw_results SET transfer_cost = 4 WHERE gw = 10 AND entry_id = 3064721 AND points = 49",
+      "UPDATE pot_gw_results SET transfer_cost = 4 WHERE gw = 16 AND entry_id = 3116404 AND points = 99",
+    ],
+  },
 ]

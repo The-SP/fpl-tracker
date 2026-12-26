@@ -192,6 +192,7 @@ export function PotTabs({ weeklyResults, overallResults, balances, lastSettlemen
                       playerName: r.player_name,
                       entryName: r.entry_name,
                       points: r.points,
+                      transferCost: r.transfer_cost,
                       href: fplEventUrl(r.entry_id, r.gw),
                       won: r.is_winner,
                       isFinal: r.is_final,
@@ -347,6 +348,7 @@ interface RankingRow {
   playerName: string;
   entryName: string;
   points: number;
+  transferCost?: number;
   href: string;
   won?: boolean;
   isFinal?: boolean;
@@ -360,10 +362,10 @@ function RankingTable({ rows, isSplit = false }: { rows: RankingRow[]; isSplit?:
       <table className={TABLE_CLASS}>
         <thead>
           <tr className="border-b border-line">
-            <th className={cn(TH_CLASS, "w-12 text-left")}>Rank</th>
-            <th className={cn(TH_CLASS, "px-2 text-left")}>Manager</th>
-            <th className={cn(TH_CLASS, "text-right")}>Pts</th>
-            <th className={cn(TH_CLASS, "text-right")}>
+            <th className={cn(TH_CLASS, "w-12 pr-1 pl-3 text-left sm:px-4")}>Rank</th>
+            <th className={cn(TH_CLASS, "px-1 text-left sm:px-2")}>Manager</th>
+            <th className={cn(TH_CLASS, "px-1.5 text-right sm:px-4")}>Pts</th>
+            <th className={cn(TH_CLASS, "pr-3 pl-1 text-right sm:px-4")}>
               <span aria-hidden="true">Behind</span>
               <span className="sr-only">Points behind first</span>
             </th>
@@ -381,21 +383,26 @@ function RankingTable({ rows, isSplit = false }: { rows: RankingRow[]; isSplit?:
                   isTop && "bg-panel shadow-[inset_3px_0_0_var(--gold-line)]"
                 )}
               >
-                <td className="w-12 px-4 py-2.5">
+                <td className="w-12 py-2.5 pr-1 pl-3 sm:px-4">
                   <RankBadge rank={row.rank} size="sm" />
                 </td>
-                <td className="px-2 py-2.5 font-medium">
+                <td className="px-1 py-2.5 font-medium sm:px-2">
                   <ManagerLinks entryId={row.entryId} href={row.href} playerName={row.playerName} entryName={row.entryName} />
                 </td>
-                <td className="px-4 py-2.5 text-right font-mono font-semibold tabular-nums">
-                  <span className="inline-flex items-center justify-end gap-1.5">
+                <td className="px-1.5 py-2.5 text-right font-mono font-semibold tabular-nums sm:px-4">
+                  <span className="inline-flex items-center gap-1.5">
                     {row.won && (
                       <WinnerMark provisional={row.isFinal === false} split={isSplit} />
                     )}
                     {row.points}
                   </span>
+                  {row.transferCost ? (
+                    <div className="font-sans text-xs font-normal whitespace-nowrap text-ink-muted">
+                      {row.points + row.transferCost} <span className="text-loss">− {row.transferCost} hit</span>
+                    </div>
+                  ) : null}
                 </td>
-                <td className="px-4 py-2.5 text-right font-mono tabular-nums text-ink-muted">
+                <td className="py-2.5 pr-3 pl-1 text-right font-mono tabular-nums text-ink-muted sm:px-4">
                   {gap === 0 ? "" : `−${gap}`}
                 </td>
               </tr>

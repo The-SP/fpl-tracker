@@ -6,6 +6,7 @@ import {
   getLatestFinalPotGw,
   getPotMembers,
   recalculatePotRankings,
+  storePotResults,
   upsertPotLateJoiners,
   type PotGwResult,
 } from "@/lib/pot-db"
@@ -17,6 +18,7 @@ function result(gw: number, entryId: number, points: number, overrides: Partial<
     entry_name: `Team ${entryId}`,
     player_name: `Player ${entryId}`,
     points,
+    transfer_cost: 0,
     rank: 0,
     is_winner: false,
     chip: null,
@@ -90,6 +92,13 @@ describe("pot database", () => {
 
   it("reports the latest gameweek whose rows are all final", async () => {
     expect(await getLatestFinalPotGw()).toBe(1)
+  })
+
+  it("stores the transfer hit alongside the net points", async () => {
+    await storePotResults([result(3, 1, 99, { transfer_cost: 4 })])
+    const gw3 = (await getAllPotResultsByGw()).get(3)!
+    expect(gw3.map((r) => [r.points, r.transfer_cost])).toEqual([[99, 4]])
+    await db.execute("DELETE FROM pot_gw_results WHERE gw = 3")
   })
 
   it("adds late joiners and drops their results before the start gameweek", async () => {

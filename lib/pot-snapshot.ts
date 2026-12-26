@@ -40,10 +40,9 @@ export function getPotGameweekStatuses(bootstrap: BootstrapData): Map<number, bo
 
 /**
  * Build one gameweek's ranked results for the active roster.
- * Ranking uses FPL's `points` field directly, which is already net of
- * transfer-cost hits. Ties share the same rank and are all marked as winners
- * (prize split evenly at read time). Members whose history could not be
- * fetched are returned in `missingIds`. Members who join the pot after this
+ * Ranking uses gameweek points after transfer hits are deducted. Ties share
+ * the same rank and are all marked as winners (prize split evenly at read
+ * time). Members whose history could not be fetched are returned in `missingIds`. Members who join the pot after this
  * gameweek are left out.
  */
 export function buildPotGameweekResults(
@@ -72,7 +71,8 @@ export function buildPotGameweekResults(
       entry_id: member.entry_id,
       entry_name: member.entry_name,
       player_name: member.player_name,
-      points: gwPoints.points,
+      points: gwPoints.net_points,
+      transfer_cost: gwPoints.transfer_cost,
       chip: getChipForGameweek(history, gw),
       is_final: isFinal,
     });

@@ -17,7 +17,9 @@ export interface PotGwResult {
   // pot_gw_results.
   entry_name: string
   player_name: string
+  // Net of transfer_cost, the points deducted for extra transfers.
   points: number
+  transfer_cost: number
   rank: number
   is_winner: boolean
   chip: string | null
@@ -176,10 +178,11 @@ export async function storePotResults(results: PotGwResult[]): Promise<void> {
 
   await db.batch(
     results.map((result) => ({
-      sql: `INSERT INTO pot_gw_results (gw, entry_id, points, rank, is_winner, chip, is_final)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+      sql: `INSERT INTO pot_gw_results (gw, entry_id, points, transfer_cost, rank, is_winner, chip, is_final)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(gw, entry_id) DO UPDATE SET
               points = excluded.points,
+              transfer_cost = excluded.transfer_cost,
               rank = excluded.rank,
               is_winner = excluded.is_winner,
               chip = excluded.chip,
@@ -188,6 +191,7 @@ export async function storePotResults(results: PotGwResult[]): Promise<void> {
         result.gw,
         result.entry_id,
         result.points,
+        result.transfer_cost,
         result.rank,
         result.is_winner ? 1 : 0,
         result.chip,
@@ -243,7 +247,7 @@ export async function getAllPotResultsByGw(): Promise<
 > {
   const result = await db.execute(
     `SELECT r.gw, r.entry_id, m.entry_name, m.player_name,
-            r.points, r.rank, r.is_winner, r.chip, r.is_final
+            r.points, r.transfer_cost, r.rank, r.is_winner, r.chip, r.is_final
      FROM pot_gw_results r
      JOIN pot_members m ON m.entry_id = r.entry_id
      ORDER BY r.gw DESC, r.rank ASC, m.player_name ASC`
@@ -257,6 +261,7 @@ export async function getAllPotResultsByGw(): Promise<
       entry_name: nullableString(row.entry_name),
       player_name: nullableString(row.player_name),
       points: Number(row.points),
+      transfer_cost: Number(row.transfer_cost),
       rank: Number(row.rank),
       is_winner: !!row.is_winner,
       chip: row.chip ? String(row.chip) : null,

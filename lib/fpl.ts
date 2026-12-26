@@ -59,8 +59,9 @@ export interface StandingsResponse {
 
 export interface EntryHistoryItem {
   event: number;
-  points: number;
-  total_points: number;
+  points: number; // before transfer hits
+  total_points: number; // season total, after transfer hits
+  event_transfers_cost: number;
   rank?: number;
   rank_sort?: number;
   percentage_change?: number;
@@ -227,12 +228,13 @@ export function fplEventUrl(entryId: number, gw: number): string {
 }
 
 /**
- * Get the points for a specific gameweek from entry history
+ * Get the points for a specific gameweek from entry history. FPL's `points`
+ * field does not include transfer hits, so `net_points` subtracts them.
  */
 export function getGameweekPointsFromHistory(
   history: EntryHistory,
   gw: number
-): { points: number; total_points: number } | null {
+): { points: number; transfer_cost: number; net_points: number; total_points: number } | null {
   const gwData = history.current.find((item) => item.event === gw);
   if (!gwData) {
     return null;
@@ -240,14 +242,15 @@ export function getGameweekPointsFromHistory(
 
   return {
     points: gwData.points,
+    transfer_cost: gwData.event_transfers_cost,
+    net_points: gwData.points - gwData.event_transfers_cost,
     total_points: gwData.total_points,
   };
 }
 
 /**
  * Get the chip played (if any) in a specific gameweek, for reference display.
- * Does not affect points/ranking — FPL's `points` field is already net of
- * transfer-cost hits.
+ * Does not affect points/ranking.
  */
 export function getChipForGameweek(history: EntryHistory, gw: number): string | null {
   const chip = history.chips?.find((c) => c.event === gw);
