@@ -227,6 +227,11 @@ export function fplEventUrl(entryId: number, gw: number): string {
   return `${FPL_SITE_URL}/entry/${entryId}/event/${gw}`;
 }
 
+/** Public FPL standings page for a classic league. */
+export function fplLeagueUrl(leagueId: number): string {
+  return `${FPL_SITE_URL}/leagues/${leagueId}/standings/c`;
+}
+
 /**
  * Get the points for a specific gameweek from entry history. FPL's `points`
  * field does not include transfer hits, so `net_points` subtracts them.

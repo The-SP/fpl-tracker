@@ -122,6 +122,41 @@
   --on-turf: #ffffff;
 }
 
+/* Manager card foils. A card looks the same in both themes, like a real one. */
+.foil-gold {
+  --foil-light: #fbeeb8;
+  --foil-mid: #dcb04c;
+  --foil-deep: #8f6413;
+  --foil-ink: #3a2606;
+}
+.foil-silver {
+  --foil-light: #f5f8f8;
+  --foil-mid: #b3bfc2;
+  --foil-deep: #66757a;
+  --foil-ink: #1d282c;
+}
+.foil-bronze {
+  --foil-light: #f6d8bb;
+  --foil-mid: #cc9063;
+  --foil-deep: #7d4822;
+  --foil-ink: #311704;
+}
+
+/* One light sweep across a card as it opens. */
+.card-shine {
+  transform: rotate(18deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .card-shine {
+    animation: card-shine 1.1s 0.25s ease-in-out;
+  }
+}
+@keyframes card-shine {
+  to {
+    transform: translateX(620px) rotate(18deg);
+  }
+}
+
 .dark {
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);

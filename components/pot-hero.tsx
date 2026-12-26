@@ -1,8 +1,10 @@
 import { Trophy } from "lucide-react";
 import { ChipBadge } from "@/components/chip-badge";
 import { LiveDot } from "@/components/live-dot";
+import { FplTeamLink } from "@/components/fpl-team-link";
+import { ManagerName } from "@/components/manager-profiles";
 import { fplEventUrl } from "@/lib/fpl";
-import { formatRs, formatPersonName } from "@/lib/format";
+import { formatOrdinal, formatRs } from "@/lib/format";
 import type { PotGwResult } from "@/lib/pot-db";
 import { CLUB_CRESTS, POT_FAVOURITE_CLUBS } from "@/config/pot";
 
@@ -75,16 +77,14 @@ export function PotHero({ gw, results, entryFee, awaitingGw }: PotHeroProps) {
                 />
               )}
               <div className="min-w-0">
-                <a
-                  href={fplEventUrl(w.entry_id, gw)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-display text-4xl font-black uppercase leading-none tracking-tight text-gold hover:underline sm:text-5xl"
-                >
-                  {formatPersonName(w.player_name)}
-                </a>
+                <ManagerName
+                  entryId={w.entry_id}
+                  name={w.player_name}
+                  fallbackHref={fplEventUrl(w.entry_id, gw)}
+                  className="font-display text-4xl font-black uppercase leading-none tracking-tight text-gold sm:text-5xl"
+                />
                 <p className="mt-1 text-sm text-ink-muted">
-                  {w.entry_name}
+                  <FplTeamLink href={fplEventUrl(w.entry_id, gw)} name={w.entry_name} />
                   <ChipBadge chip={w.chip} className="ml-2" />
                 </p>
               </div>
@@ -137,12 +137,6 @@ function HeroStat({ label, value }: { label: string; value: string }) {
   );
 }
 
-function ordinal(n: number): string {
-  const mod100 = n % 100;
-  if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
-  return `${n}${["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
-}
-
 function NearMiss({ result, tied, gap }: { result: PotGwResult; tied: boolean; gap: number }) {
   const clubKey = POT_FAVOURITE_CLUBS[result.entry_id];
   const club = clubKey ? CLUB_CRESTS[clubKey] : undefined;
@@ -150,20 +144,18 @@ function NearMiss({ result, tied, gap }: { result: PotGwResult; tied: boolean; g
     <li className="flex items-center gap-2">
       <span className="text-xs font-medium">
         {tied && "="}
-        {ordinal(result.rank)}
+        {formatOrdinal(result.rank)}
       </span>
       {club && (
         // eslint-disable-next-line @next/next/no-img-element -- tiny remote crest, no optimisation needed
         <img src={club.crestUrl} alt="" title={club.name} width={18} height={18} loading="lazy" className="size-4.5 shrink-0 object-contain" />
       )}
-      <a
-        href={fplEventUrl(result.entry_id, result.gw)}
-        target="_blank"
-        rel="noreferrer"
-        className="font-medium text-ink hover:underline"
-      >
-        {formatPersonName(result.player_name)}
-      </a>
+      <ManagerName
+        entryId={result.entry_id}
+        name={result.player_name}
+        fallbackHref={fplEventUrl(result.entry_id, result.gw)}
+        className="font-medium text-ink"
+      />
       <span className="font-mono tabular-nums">
         {result.points} <span className="text-xs">(−{gap})</span>
       </span>

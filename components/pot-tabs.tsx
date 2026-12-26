@@ -5,13 +5,15 @@ import { useState } from "react";
 import { Trophy } from "lucide-react";
 import { ChipBadge } from "@/components/chip-badge";
 import { LiveDot } from "@/components/live-dot";
+import { FplTeamLink } from "@/components/fpl-team-link";
+import { ManagerName, ManagerRow } from "@/components/manager-profiles";
 import { PotRaceChart } from "@/components/pot-race-chart";
 import { RankBadge } from "@/components/rank-badge";
 import { SettleButton } from "@/components/settle-button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CLUB_CRESTS, POT_FAVOURITE_CLUBS } from "@/config/pot";
 import { fplEventUrl } from "@/lib/fpl";
-import { formatPersonName, formatRs, formatSignedRs } from "@/lib/format";
+import { formatRs, formatSignedRs } from "@/lib/format";
 import { isAwaitingPoints } from "@/lib/pot-status";
 import { cn } from "@/lib/utils";
 import type { PotGwResult, PotOverallResult, PotBalance, PotRaceSeries, PotSettlement } from "@/lib/pot-db";
@@ -123,7 +125,7 @@ export function PotTabs({ weeklyResults, overallResults, balances, race, lastSet
                 </thead>
                 <tbody>
                   {visibleWinnerRows.map((r) => (
-                    <tr key={`${r.gw}-${r.entry_id}`} className="border-b border-line-soft last:border-0">
+                    <ManagerRow key={`${r.gw}-${r.entry_id}`} entryId={r.entry_id} className="border-b border-line-soft last:border-0">
                       <td className="px-4 py-3 align-top">
                         <span className="font-mono tabular-nums">{r.gw}</span>
                         {!r.is_final && <LiveDot className="ml-2" />}
@@ -132,7 +134,7 @@ export function PotTabs({ weeklyResults, overallResults, balances, race, lastSet
                         <ManagerLinks entryId={r.entry_id} href={fplEventUrl(r.entry_id, r.gw)} playerName={r.player_name} entryName={r.entry_name} chip={r.chip} />
                       </td>
                       <td className="px-4 py-3 text-right align-top font-mono tabular-nums">{r.points}</td>
-                    </tr>
+                    </ManagerRow>
                   ))}
                 </tbody>
               </table>
@@ -242,7 +244,7 @@ export function PotTabs({ weeklyResults, overallResults, balances, race, lastSet
                 </thead>
                 <tbody>
                   {balances.map((b) => (
-                    <tr key={b.entry_id} className="border-b border-line-soft last:border-0">
+                    <ManagerRow key={b.entry_id} entryId={b.entry_id} className="border-b border-line-soft last:border-0">
                       <td className="px-4 py-3 font-medium">
                         <ManagerLinks entryId={b.entry_id} href={fplEventUrl(b.entry_id, b.latest_gw)} playerName={b.player_name} entryName={b.entry_name} />
                       </td>
@@ -273,7 +275,7 @@ export function PotTabs({ weeklyResults, overallResults, balances, race, lastSet
                       >
                         {formatSignedRs(b.net)}
                       </td>
-                    </tr>
+                    </ManagerRow>
                   ))}
                 </tbody>
               </table>
@@ -346,14 +348,10 @@ function ManagerLinks({
         <span aria-hidden="true" className="size-7 shrink-0" />
       )}
       <div className="min-w-0">
-        <a href={href} target="_blank" rel="noreferrer" className="text-inherit hover:underline">
-          {formatPersonName(playerName)}
-        </a>
+        <ManagerName entryId={entryId} name={playerName} fallbackHref={href} />
         <ChipBadge chip={chip} className="ml-2" />
         <div className="text-xs text-ink-muted">
-          <a href={href} target="_blank" rel="noreferrer" className="text-inherit hover:underline">
-            {entryName}
-          </a>
+          <FplTeamLink href={href} name={entryName} />
         </div>
       </div>
     </div>
@@ -404,8 +402,9 @@ function RankingTable({
             const gap = topPoints - row.points;
             const isTop = !awaitingPoints && row.rank === 1;
             return (
-              <tr
+              <ManagerRow
                 key={row.entryId}
+                entryId={row.entryId}
                 className={cn(
                   "border-b border-line-soft last:border-0",
                   isTop && "bg-panel shadow-[inset_3px_0_0_var(--gold-line)]"
@@ -437,7 +436,7 @@ function RankingTable({
                 <td className="py-2.5 pr-3 pl-1 text-right font-mono tabular-nums text-ink-muted sm:px-4">
                   {awaitingPoints || gap === 0 ? "" : `−${gap}`}
                 </td>
-              </tr>
+              </ManagerRow>
             );
           })}
         </tbody>
