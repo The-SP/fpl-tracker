@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import {
+  computePotRace,
   getAllPotResultsByGw,
   getOverallPotResults,
   getLastSettlement,
@@ -7,12 +8,17 @@ import {
   getPotBalances,
 } from "@/lib/pot-db";
 import { initializeDatabase } from "@/lib/db";
+import { formatDeadline } from "@/lib/format";
+import { getNextDeadline } from "@/lib/deadline";
+import { computePotStorylines } from "@/lib/pot-storylines";
 import { isAwaitingPoints } from "@/lib/pot-status";
 import { POT_ENTRY_FEE } from "@/config/pot";
 import { PotTabs } from "@/components/pot-tabs";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { FetchPotSnapshotButton } from "@/components/fetch-pot-snapshot-button";
 import { PotHero } from "@/components/pot-hero";
+import { PotStorylines } from "@/components/pot-storylines";
+import { DeadlineCountdown } from "@/components/deadline-countdown";
 
 async function getPotPageData() {
   await initializeDatabase();
@@ -28,11 +34,29 @@ async function getPotPageData() {
     .sort((a, b) => b[0] - a[0])
     .map(([gw, results]) => ({ gw, results }));
 
-  return { weeklyResults, overallResults, balances, lastSettlement, latestFinalGw };
+  return {
+    weeklyResults,
+    overallResults,
+    balances,
+    lastSettlement,
+    latestFinalGw,
+    storylines: computePotStorylines(byGw),
+    race: computePotRace(byGw, POT_ENTRY_FEE),
+  };
+}
+
+// Streamed separately so a slow or unavailable FPL API never holds up the page.
+async function NextDeadline() {
+  const next = await getNextDeadline();
+  if (!next) return null;
+  return (
+    <DeadlineCountdown gw={next.gw} deadline={next.deadline} deadlineLabel={formatDeadline(next.deadline)} />
+  );
 }
 
 export default async function Page() {
-  const { weeklyResults, overallResults, balances, lastSettlement, latestFinalGw } = await getPotPageData();
+  const { weeklyResults, overallResults, balances, lastSettlement, latestFinalGw, storylines, race } =
+    await getPotPageData();
   // A gameweek with no points yet has no leader, so keep showing the last winner.
   const heroWeek = weeklyResults.find((week) => !isAwaitingPoints(week.results));
   const awaitingGw = weeklyResults.find((week) => isAwaitingPoints(week.results))?.gw;
@@ -52,6 +76,10 @@ export default async function Page() {
           <ThemeToggle />
         </div>
 
+        <Suspense fallback={null}>
+          <NextDeadline />
+        </Suspense>
+
         {heroWeek && (
           <PotHero
             gw={heroWeek.gw}
@@ -61,11 +89,14 @@ export default async function Page() {
           />
         )}
 
+        <PotStorylines storylines={storylines} />
+
         <Suspense fallback={null}>
           <PotTabs
             weeklyResults={weeklyResults}
             overallResults={overallResults}
             balances={balances}
+            race={race}
             lastSettlement={lastSettlement}
             entryFee={POT_ENTRY_FEE}
             latestFinalGw={latestFinalGw}

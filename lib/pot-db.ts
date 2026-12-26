@@ -390,3 +390,43 @@ export async function getPotBalances(
 ): Promise<PotBalance[]> {
   return computePotBalances(await getAllPotResultsByGw(), sinceGw, feePerMember)
 }
+
+export interface PotRaceSeries {
+  entry_id: number
+  player_name: string
+  /** Running net after each finalized gameweek since this member joined. */
+  points: { gw: number; net: number }[]
+}
+
+/**
+ * Season-long running net per member, best first. Unlike the balances this
+ * ignores settlements, so settling up does not reset the race.
+ */
+export function computePotRace(
+  byGw: Map<number, PotGwResult[]>,
+  feePerMember: number
+): PotRaceSeries[] {
+  const race = new Map<number, PotRaceSeries>()
+
+  for (const [gw, rows] of [...byGw].sort(([a], [b]) => a - b)) {
+    if (rows.length === 0 || rows.some((row) => !row.is_final)) continue
+
+    const weekNets = new Map(
+      computePotBalances(new Map([[gw, rows]]), 0, feePerMember).map((b) => [b.entry_id, b.net])
+    )
+    for (const row of rows) {
+      if (!race.has(row.entry_id)) {
+        race.set(row.entry_id, { entry_id: row.entry_id, player_name: row.player_name, points: [] })
+      }
+    }
+    for (const series of race.values()) {
+      const previous = series.points.at(-1)?.net ?? 0
+      series.points.push({ gw, net: previous + (weekNets.get(series.entry_id) ?? 0) })
+    }
+  }
+
+  return [...race.values()].sort(
+    (a, b) =>
+      b.points.at(-1)!.net - a.points.at(-1)!.net || a.player_name.localeCompare(b.player_name)
+  )
+}

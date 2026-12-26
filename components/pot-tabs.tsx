@@ -3,7 +3,9 @@
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useState } from "react";
 import { Trophy } from "lucide-react";
+import { ChipBadge } from "@/components/chip-badge";
 import { LiveDot } from "@/components/live-dot";
+import { PotRaceChart } from "@/components/pot-race-chart";
 import { RankBadge } from "@/components/rank-badge";
 import { SettleButton } from "@/components/settle-button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -12,7 +14,7 @@ import { fplEventUrl } from "@/lib/fpl";
 import { formatPersonName, formatRs, formatSignedRs } from "@/lib/format";
 import { isAwaitingPoints } from "@/lib/pot-status";
 import { cn } from "@/lib/utils";
-import type { PotGwResult, PotOverallResult, PotBalance, PotSettlement } from "@/lib/pot-db";
+import type { PotGwResult, PotOverallResult, PotBalance, PotRaceSeries, PotSettlement } from "@/lib/pot-db";
 
 interface WeeklyResults {
   gw: number;
@@ -23,6 +25,7 @@ interface PotTabsProps {
   weeklyResults: WeeklyResults[];
   overallResults: PotOverallResult[];
   balances: PotBalance[];
+  race: PotRaceSeries[];
   lastSettlement: PotSettlement | null;
   entryFee: number;
   latestFinalGw: number | null;
@@ -45,7 +48,7 @@ function parseGwParam(value: string | null, available: number[]): GwSelection | 
   return Number.isInteger(gw) && available.includes(gw) ? gw : null;
 }
 
-export function PotTabs({ weeklyResults, overallResults, balances, lastSettlement, entryFee, latestFinalGw }: PotTabsProps) {
+export function PotTabs({ weeklyResults, overallResults, balances, race, lastSettlement, entryFee, latestFinalGw }: PotTabsProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -126,7 +129,7 @@ export function PotTabs({ weeklyResults, overallResults, balances, lastSettlemen
                         {!r.is_final && <LiveDot className="ml-2" />}
                       </td>
                       <td className="px-4 py-3">
-                        <ManagerLinks entryId={r.entry_id} href={fplEventUrl(r.entry_id, r.gw)} playerName={r.player_name} entryName={r.entry_name} />
+                        <ManagerLinks entryId={r.entry_id} href={fplEventUrl(r.entry_id, r.gw)} playerName={r.player_name} entryName={r.entry_name} chip={r.chip} />
                       </td>
                       <td className="px-4 py-3 text-right align-top font-mono tabular-nums">{r.points}</td>
                     </tr>
@@ -202,6 +205,7 @@ export function PotTabs({ weeklyResults, overallResults, balances, lastSettlemen
                       entryName: r.entry_name,
                       points: r.points,
                       transferCost: r.transfer_cost,
+                      chip: r.chip,
                       href: fplEventUrl(r.entry_id, r.gw),
                       won: r.is_winner,
                       isFinal: r.is_final,
@@ -287,6 +291,7 @@ export function PotTabs({ weeklyResults, overallResults, balances, lastSettlemen
         <p className="text-xs text-ink-muted">
           Rs {entryFee} per person per gameweek. A positive net is owed to that person; a negative net is owed to the pot.
         </p>
+        <PotRaceChart series={race} />
       </TabsContent>
     </Tabs>
   );
@@ -314,11 +319,13 @@ function ManagerLinks({
   href,
   playerName,
   entryName,
+  chip,
 }: {
   entryId: number;
   href: string;
   playerName: string;
   entryName: string;
+  chip?: string | null;
 }) {
   const clubKey = POT_FAVOURITE_CLUBS[entryId];
   const club = clubKey ? CLUB_CRESTS[clubKey] : undefined;
@@ -342,6 +349,7 @@ function ManagerLinks({
         <a href={href} target="_blank" rel="noreferrer" className="text-inherit hover:underline">
           {formatPersonName(playerName)}
         </a>
+        <ChipBadge chip={chip} className="ml-2" />
         <div className="text-xs text-ink-muted">
           <a href={href} target="_blank" rel="noreferrer" className="text-inherit hover:underline">
             {entryName}
@@ -359,6 +367,7 @@ interface RankingRow {
   entryName: string;
   points: number;
   transferCost?: number;
+  chip?: string | null;
   href: string;
   won?: boolean;
   isFinal?: boolean;
@@ -410,7 +419,7 @@ function RankingTable({
                   )}
                 </td>
                 <td className="px-1 py-2.5 font-medium sm:px-2">
-                  <ManagerLinks entryId={row.entryId} href={row.href} playerName={row.playerName} entryName={row.entryName} />
+                  <ManagerLinks entryId={row.entryId} href={row.href} playerName={row.playerName} entryName={row.entryName} chip={row.chip} />
                 </td>
                 <td className="px-1.5 py-2.5 text-right font-mono font-semibold tabular-nums sm:px-4">
                   <span className="inline-flex items-center gap-1.5">

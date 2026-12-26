@@ -1,4 +1,5 @@
 import { Trophy } from "lucide-react";
+import { ChipBadge } from "@/components/chip-badge";
 import { LiveDot } from "@/components/live-dot";
 import { fplEventUrl } from "@/lib/fpl";
 import { formatRs, formatPersonName } from "@/lib/format";
@@ -82,7 +83,10 @@ export function PotHero({ gw, results, entryFee, awaitingGw }: PotHeroProps) {
                 >
                   {formatPersonName(w.player_name)}
                 </a>
-                <p className="mt-1 text-sm text-ink-muted">{w.entry_name}</p>
+                <p className="mt-1 text-sm text-ink-muted">
+                  {w.entry_name}
+                  <ChipBadge chip={w.chip} className="ml-2" />
+                </p>
               </div>
             </li>
           );
