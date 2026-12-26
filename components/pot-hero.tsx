@@ -12,10 +12,12 @@ interface PotHeroProps {
   gw: number;
   results: PotGwResult[];
   entryFee: number;
+  /** A newer gameweek that has started but has no points yet. */
+  awaitingGw?: number;
 }
 
 /** The latest gameweek's winner (or current leader while the gameweek is live). */
-export function PotHero({ gw, results, entryFee }: PotHeroProps) {
+export function PotHero({ gw, results, entryFee, awaitingGw }: PotHeroProps) {
   const winners = results.filter((r) => r.is_winner);
   if (winners.length === 0) return null;
 
@@ -51,6 +53,7 @@ export function PotHero({ gw, results, entryFee }: PotHeroProps) {
           {heading}
         </h2>
         {isLive && <LiveDot label="Live, may change" />}
+        {awaitingGw !== undefined && <LiveDot label={`GW ${awaitingGw} started, no points yet`} />}
       </div>
 
       <ul className="mt-2 space-y-2">

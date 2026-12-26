@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og"
 import { initializeDatabase } from "@/lib/db"
 import { getAllPotResultsByGw } from "@/lib/pot-db"
+import { isAwaitingPoints } from "@/lib/pot-status"
 import { formatPersonName } from "@/lib/format";
 
 export const runtime = "nodejs"
@@ -14,6 +15,7 @@ export default async function OpenGraphImage() {
   await initializeDatabase()
   const byGw = await getAllPotResultsByGw()
   const winners = Array.from(byGw.entries())
+    .filter(([, results]) => !isAwaitingPoints(results))
     .sort(([a], [b]) => b - a)
     .flatMap(([gw, results]) =>
       results

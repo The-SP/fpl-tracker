@@ -10,6 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CLUB_CRESTS, POT_FAVOURITE_CLUBS } from "@/config/pot";
 import { fplEventUrl } from "@/lib/fpl";
 import { formatPersonName, formatRs, formatSignedRs } from "@/lib/format";
+import { isAwaitingPoints } from "@/lib/pot-status";
 import { cn } from "@/lib/utils";
 import type { PotGwResult, PotOverallResult, PotBalance, PotSettlement } from "@/lib/pot-db";
 
@@ -58,10 +59,14 @@ export function PotTabs({ weeklyResults, overallResults, balances, lastSettlemen
   const selectedWeek = typeof selectedGw === "number"
     ? weeklyResults.find((week) => week.gw === selectedGw)
     : undefined;
+  const selectedAwaiting = selectedWeek !== undefined && isAwaitingPoints(selectedWeek.results);
 
-  const winnerRows = weeklyResults.flatMap(({ results }) => results.filter((r) => r.is_winner));
+  const scoredWeeks = weeklyResults.filter((week) => !isAwaitingPoints(week.results));
+  const winnerRows = scoredWeeks.flatMap(({ results }) => results.filter((r) => r.is_winner));
   const winnerGwCount = new Set(winnerRows.map((r) => r.gw)).size;
-  const visibleWinnerGws = new Set(availableGws.slice(0, showAllWinners ? undefined : WINNERS_PREVIEW_COUNT));
+  const visibleWinnerGws = new Set(
+    scoredWeeks.slice(0, showAllWinners ? undefined : WINNERS_PREVIEW_COUNT).map((week) => week.gw)
+  );
   const visibleWinnerRows = winnerRows.filter((r) => visibleWinnerGws.has(r.gw));
 
   const settledThrough = lastSettlement?.settled_through_gw ?? 0;
@@ -180,7 +185,11 @@ export function PotTabs({ weeklyResults, overallResults, balances, lastSettlemen
 
               {selectedWeek && (
                 <>
-                  {selectedWeek.results.some((r) => !r.is_final) && (
+                  {selectedAwaiting ? (
+                    <LiveBanner title={`GW ${selectedWeek.gw} has started`}>
+                      No points yet. Rankings appear once the first points are in.
+                    </LiveBanner>
+                  ) : selectedWeek.results.some((r) => !r.is_final) && (
                     <LiveBanner title={`GW ${selectedWeek.gw} is still in progress`}>
                       Points, bonus points and the winner may change before it is finalized.
                     </LiveBanner>
@@ -197,6 +206,7 @@ export function PotTabs({ weeklyResults, overallResults, balances, lastSettlemen
                       won: r.is_winner,
                       isFinal: r.is_final,
                     }))}
+                    awaitingPoints={selectedAwaiting}
                     isSplit={selectedWeek.results.filter((r) => r.is_winner).length > 1}
                   />
                 </>
@@ -354,7 +364,16 @@ interface RankingRow {
   isFinal?: boolean;
 }
 
-function RankingTable({ rows, isSplit = false }: { rows: RankingRow[]; isSplit?: boolean }) {
+function RankingTable({
+  rows,
+  isSplit = false,
+  awaitingPoints = false,
+}: {
+  rows: RankingRow[];
+  isSplit?: boolean;
+  /** No one has scored yet, so ranks, leaders and gaps are left out. */
+  awaitingPoints?: boolean;
+}) {
   const topPoints = Math.max(...rows.map((row) => row.points));
 
   return (
@@ -374,7 +393,7 @@ function RankingTable({ rows, isSplit = false }: { rows: RankingRow[]; isSplit?:
         <tbody>
           {rows.map((row) => {
             const gap = topPoints - row.points;
-            const isTop = row.rank === 1;
+            const isTop = !awaitingPoints && row.rank === 1;
             return (
               <tr
                 key={row.entryId}
@@ -384,17 +403,21 @@ function RankingTable({ rows, isSplit = false }: { rows: RankingRow[]; isSplit?:
                 )}
               >
                 <td className="w-12 py-2.5 pr-1 pl-3 sm:px-4">
-                  <RankBadge rank={row.rank} size="sm" />
+                  {awaitingPoints ? (
+                    <span className="inline-flex w-6 justify-center text-ink-muted">–</span>
+                  ) : (
+                    <RankBadge rank={row.rank} size="sm" />
+                  )}
                 </td>
                 <td className="px-1 py-2.5 font-medium sm:px-2">
                   <ManagerLinks entryId={row.entryId} href={row.href} playerName={row.playerName} entryName={row.entryName} />
                 </td>
                 <td className="px-1.5 py-2.5 text-right font-mono font-semibold tabular-nums sm:px-4">
                   <span className="inline-flex items-center gap-1.5">
-                    {row.won && (
+                    {row.won && !awaitingPoints && (
                       <WinnerMark provisional={row.isFinal === false} split={isSplit} />
                     )}
-                    {row.points}
+                    {awaitingPoints ? <span className="font-normal text-ink-muted">–</span> : row.points}
                   </span>
                   {row.transferCost ? (
                     <div className="font-sans text-xs font-normal whitespace-nowrap text-ink-muted">
@@ -403,7 +426,7 @@ function RankingTable({ rows, isSplit = false }: { rows: RankingRow[]; isSplit?:
                   ) : null}
                 </td>
                 <td className="py-2.5 pr-3 pl-1 text-right font-mono tabular-nums text-ink-muted sm:px-4">
-                  {gap === 0 ? "" : `−${gap}`}
+                  {awaitingPoints || gap === 0 ? "" : `−${gap}`}
                 </td>
               </tr>
             );

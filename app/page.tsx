@@ -7,6 +7,7 @@ import {
   getPotBalances,
 } from "@/lib/pot-db";
 import { initializeDatabase } from "@/lib/db";
+import { isAwaitingPoints } from "@/lib/pot-status";
 import { POT_ENTRY_FEE } from "@/config/pot";
 import { PotTabs } from "@/components/pot-tabs";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -32,7 +33,9 @@ async function getPotPageData() {
 
 export default async function Page() {
   const { weeklyResults, overallResults, balances, lastSettlement, latestFinalGw } = await getPotPageData();
-  const latestWeek = weeklyResults[0];
+  // A gameweek with no points yet has no leader, so keep showing the last winner.
+  const heroWeek = weeklyResults.find((week) => !isAwaitingPoints(week.results));
+  const awaitingGw = weeklyResults.find((week) => isAwaitingPoints(week.results))?.gw;
 
   return (
     <div className="min-h-svh bg-page text-ink">
@@ -49,8 +52,13 @@ export default async function Page() {
           <ThemeToggle />
         </div>
 
-        {latestWeek && (
-          <PotHero gw={latestWeek.gw} results={latestWeek.results} entryFee={POT_ENTRY_FEE} />
+        {heroWeek && (
+          <PotHero
+            gw={heroWeek.gw}
+            results={heroWeek.results}
+            entryFee={POT_ENTRY_FEE}
+            awaitingGw={awaitingGw}
+          />
         )}
 
         <Suspense fallback={null}>
