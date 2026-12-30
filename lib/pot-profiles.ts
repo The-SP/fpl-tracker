@@ -20,6 +20,7 @@ export interface PotProfile {
   /** Rank on total points across finalized gameweeks. */
   rank: number
   gws_played: number
+  /** Latest stored gameweek, including one still in progress. */
   latest_gw: number
   won_gws: number[]
   /** Top-three finishes, wins included. */
@@ -57,6 +58,11 @@ export function computePotProfiles(byGw: Map<number, PotGwResult[]>): PotProfile
     .sort(([a], [b]) => a - b)
     .map(([, rows]) => rows)
   const members = weeks.at(-1) ?? []
+
+  const latestGws = new Map<number, number>()
+  for (const { entry_id, gw } of [...byGw.values()].flat()) {
+    latestGws.set(entry_id, Math.max(latestGws.get(entry_id) ?? 0, gw))
+  }
 
   const profiles = members.map((member) => {
     const played = weeks.flatMap((rows) => {
@@ -104,7 +110,7 @@ export function computePotProfiles(byGw: Map<number, PotGwResult[]>): PotProfile
         rating,
         tier: tierFor(rating),
         gws_played: results.length,
-        latest_gw: member.gw,
+        latest_gw: latestGws.get(member.entry_id) ?? member.gw,
         won_gws: wins.map((row) => row.gw),
         podiums: results.filter((row) => row.rank <= PODIUM_RANK).length,
         average: Math.round(total / results.length),

@@ -41,7 +41,6 @@ describe("computePotProfiles", () => {
     expect(byId.get(1)).toMatchObject({
       rank: 1,
       gws_played: 3,
-      latest_gw: 3,
       won_gws: [1, 2],
       podiums: 3,
       average: 57,
@@ -49,6 +48,10 @@ describe("computePotProfiles", () => {
       worst: { gw: 3, points: 30 },
       chips: [{ gw: 1, chip: "3xc" }],
     })
+  })
+
+  it("links to the gameweek in progress", () => {
+    expect(byId.get(1)!.latest_gw).toBe(4)
   })
 
   it("counts head-to-heads only in shared gameweeks", () => {
