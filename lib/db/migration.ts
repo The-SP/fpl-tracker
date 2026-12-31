@@ -80,4 +80,9 @@ export const MIGRATIONS: Migration[] = [
       "UPDATE pot_gw_results SET transfer_cost = 4 WHERE gw = 16 AND entry_id = 3116404 AND points = 99",
     ],
   },
+  {
+    name: "005_snapshot_run_gw",
+    // NULL means a full run; otherwise the single gameweek that was fetched.
+    sql: ["ALTER TABLE snapshot_runs ADD COLUMN gw INTEGER"],
+  },
 ]

@@ -14,7 +14,7 @@ The main UI routes are:
 
 The API routes are:
 
-- `/api/snapshot` — finalized gameweek snapshots for all configured leagues.
+- `/api/snapshot` — finalized gameweek snapshots for all configured leagues. Without parameters it fetches every missing gameweek; `?gw=N` fetches only that gameweek and replaces any stored rows. The current gameweek is built from league standings pages alone; past ones need every member's history.
 - `/api/pot/snapshot` — finalized gameweek snapshots for the pot roster.
 - `/api/pot/settle` — records the gameweek through which pot balances have been settled; accepts `POST` with a numeric `throughGw` and a `token` body field. The token must match `POT_SETTLE_TOKEN`, and `throughGw` must be after the last settlement and no later than the latest fully final gameweek.
 - `/api/live-rank` — current live rank for one league (`?leagueId=...`) or all configured leagues.
@@ -37,7 +37,7 @@ The API routes are:
 - Snapshot jobs must be idempotent, update existing gameweek rows safely, and tolerate partial FPL API failures where possible.
 - `/api/snapshot` and `/api/pot/snapshot` are public and support both `GET` and `POST`, so manual buttons and scheduled jobs can use the same endpoints.
 - `vercel.json` schedules a daily Vercel Cron `GET` of `/api/pot/snapshot` at 00:00 UTC (about 05:45 to 06:45 NPT on the Hobby plan). `/api/snapshot` has no cron and is triggered manually.
-- `/api/snapshot` enforces a 3-hour cooldown; `/api/pot/snapshot` enforces a 1-hour cooldown. They use `snapshot_runs` and `pot_snapshot_runs`, respectively. Record a successful run only after its job completes; failed jobs must remain retryable.
+- `/api/snapshot` enforces a 3-hour cooldown, tracked separately for full runs and for each `?gw=N`; `/api/pot/snapshot` enforces a 1-hour cooldown. They use `snapshot_runs` and `pot_snapshot_runs`, respectively. Record a successful run only after its job completes; failed jobs must remain retryable.
 - Pot results may be provisional until every roster member’s result for a gameweek is final. Preserve `is_final` behavior when changing pot snapshot, ranking, balance, or UI logic.
 - Keep manager/team FPL links pointed at the appropriate history or gameweek event URL when adding or changing pot or standings tables.
 - Keep route handlers compatible with Next.js 16 conventions, including promise-based dynamic route `params`.

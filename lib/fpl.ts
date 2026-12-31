@@ -93,6 +93,13 @@ export interface EntrySummary {
   player_last_name: string;
 }
 
+export interface EventStatus {
+  status: Array<{ event: number; date: string; bonus_added: boolean; points: string }>;
+  leagues: string; // "Updated" once league tables include the latest points
+}
+
+export const TOTAL_GAMEWEEKS = 38;
+
 const FPL_SITE_URL = "https://fantasy.premierleague.com/en";
 const REQUEST_TIMEOUT_MS = 10_000;
 const MAX_RETRIES = 2;
@@ -138,6 +145,13 @@ async function fetchFplJson<T>(path: string, description: string): Promise<T> {
  */
 export function fetchBootstrap(): Promise<BootstrapData> {
   return fetchFplJson("/bootstrap-static/", "bootstrap data");
+}
+
+/**
+ * Fetch the processing status of the current gameweek's points and league tables
+ */
+export function fetchEventStatus(): Promise<EventStatus> {
+  return fetchFplJson("/event-status/", "event status");
 }
 
 /**

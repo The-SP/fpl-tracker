@@ -7,17 +7,22 @@ export const db = createClient({
 
 export { initializeDatabase } from "./init"
 
-export async function getLatestSnapshotCall(): Promise<string | null> {
+/**
+ * Latest successful run for one gameweek, or the latest full run when `gw` is
+ * omitted. The two are tracked separately so their cooldowns are independent.
+ */
+export async function getLatestSnapshotCall(gw?: number): Promise<string | null> {
   const result = await db.execute(
-    "SELECT called_at FROM snapshot_runs WHERE status = 'success' ORDER BY id DESC LIMIT 1"
+    "SELECT called_at FROM snapshot_runs WHERE status = 'success' AND gw IS ? ORDER BY id DESC LIMIT 1",
+    [gw ?? null]
   )
   return result.rows.length > 0 ? (result.rows[0].called_at as string) : null
 }
 
-export async function recordSnapshotCall(calledAt: string): Promise<void> {
+export async function recordSnapshotCall(calledAt: string, gw?: number): Promise<void> {
   await db.execute(
-    "INSERT INTO snapshot_runs (called_at, status) VALUES (?, 'success')",
-    [calledAt]
+    "INSERT INTO snapshot_runs (called_at, status, gw) VALUES (?, 'success', ?)",
+    [calledAt, gw ?? null]
   )
 }
 

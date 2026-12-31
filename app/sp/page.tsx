@@ -137,7 +137,7 @@ function EmptyState() {
     <div className="rounded-lg border-2 border-dashed border-line p-8 text-center">
       <p className="font-display text-xl font-bold uppercase tracking-tight">No data yet</p>
       <p className="mt-1 text-sm text-ink-muted">
-        Use “Fetch latest gameweek” to load finalized gameweeks.
+        Pick a gameweek to fetch, or fetch all missing finalized gameweeks.
       </p>
     </div>
   );
