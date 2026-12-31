@@ -1,4 +1,5 @@
-import { Big_Shoulders, IBM_Plex_Mono, Montserrat } from "next/font/google"
+import { IBM_Plex_Mono, Montserrat } from "next/font/google"
+import localFont from "next/font/local"
 import type { Metadata } from "next"
 
 import "./globals.css"
@@ -18,9 +19,11 @@ export const metadata: Metadata = {
 
 const montserrat = Montserrat({ subsets: ["latin"], variable: "--font-sans" })
 
-const display = Big_Shoulders({
-  subsets: ["latin"],
-  weight: ["700", "800", "900"],
+// Bundled from npm: Google can serve this font from URLs that next/font/google
+// fails to parse, which breaks the build.
+const display = localFont({
+  src: "../node_modules/@fontsource-variable/big-shoulders/files/big-shoulders-latin-wght-normal.woff2",
+  weight: "100 900",
   fallback: ["Arial", "sans-serif"],
   adjustFontFallback: false,
   variable: "--font-display",
